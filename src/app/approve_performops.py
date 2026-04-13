@@ -2,7 +2,7 @@ import json
 import logging
 from typing import List
 
-from fastapi import Depends
+from fastapi import BackgroundTasks, Depends
 
 from src.app.base_usecase import BaseUseCase
 from src.common.config.resource_manager import ResourceManagerConfig
@@ -12,6 +12,8 @@ from src.core.uow import UnitOfWork
 from src.deps.get_performops_core import get_performops_core
 from src.deps.get_uow import get_uow
 from src.infra.client.http_requester import HttpRequester
+from src.infra.db.session import AsyncSessionFactory
+from src.infra.db.uow import SqlAlchemyUnitOfWork
 
 logger = logging.getLogger(__name__)
 
@@ -39,6 +41,7 @@ class ApprovePerformopsUseCase(BaseUseCase):
         self,
         performops_id: int,
         action_ids: List[int],
+        background_tasks: BackgroundTasks,
     ) -> Performops:
         actions = await self.uow.performops.get_actions_by_ids(action_ids)
 
@@ -51,13 +54,32 @@ class ApprovePerformopsUseCase(BaseUseCase):
         for action in actions:
             await self._execute_action(action, context)
 
-        new_result = await self.performops_core.start(
-            project_id=original.project_id,
-            app_deployment_name=original.app_deployment_name,
+        background_tasks.add_task(
+            self._start_in_background,
+            original.project_id,
+            original.app_deployment_name,
         )
-        saved = await self.uow.performops.save(new_result)
 
-        return saved
+        return original
+
+    async def _start_in_background(
+        self, project_id: int, app_deployment_name: str
+    ) -> None:
+        try:
+            new_result = await self.performops_core.start(
+                project_id=project_id,
+                app_deployment_name=app_deployment_name,
+            )
+            async with AsyncSessionFactory() as session:
+                async with SqlAlchemyUnitOfWork(session) as uow:
+                    await uow.performops.save(new_result)
+            logger.info(
+                f"[approve] background analysis done: project_id={project_id}, app={app_deployment_name}"
+            )
+        except Exception as e:
+            logger.error(
+                f"[approve] background analysis failed: project_id={project_id}, error={e}"
+            )
 
     async def _execute_action(self, action: PerformOpsAction, context: dict) -> None:
         method = (action.http_method or "").upper()

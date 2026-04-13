@@ -1,6 +1,6 @@
 from typing import List
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, BackgroundTasks, Body, Depends
 
 from src.app.approve_performops import ApprovePerformopsUseCase
 from src.app.get_list import GetPerformopsListUseCase
@@ -27,15 +27,19 @@ async def get_performops(
 @performops_router.post(
     "/{performops_id}/approve",
     response_model=SuccessResponse[Performops],
+    status_code=202,
 )
 async def approve_performops(
     performops_id: int,
-    action_ids: List[int] = Query(
-        ..., description="action id list to execute (in planned order)"
-    ),
+    background_tasks: BackgroundTasks,
+    action_ids: List[int] = Body(..., description="action id list to execute (in planned order)"),
     usecase: ApprovePerformopsUseCase = Depends(ApprovePerformopsUseCase),
 ):
-    data = await usecase(performops_id=performops_id, action_ids=action_ids)
+    data = await usecase(
+        performops_id=performops_id,
+        action_ids=action_ids,
+        background_tasks=background_tasks,
+    )
     return SuccessResponse(message="ok", data=data)
 
 
