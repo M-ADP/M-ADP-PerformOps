@@ -21,6 +21,14 @@ asyncpg==0.31.0
     # via performops
 attrs==26.1.0
     # via aiohttp
+boto3==1.42.88
+    # via
+    #   langchain-aws
+    #   performops
+botocore==1.42.88
+    # via
+    #   boto3
+    #   s3transfer
 certifi==2026.2.25
     # via
     #   httpcore
@@ -67,15 +75,22 @@ idna==3.11
     #   yarl
 jiter==0.13.0
     # via openai
+jmespath==1.1.0
+    # via
+    #   boto3
+    #   botocore
 jsonpatch==1.33
     # via langchain-core
 jsonpointer==3.1.0
     # via jsonpatch
 langchain-amazon-nova==1.0.1
     # via performops
-langchain-core==1.2.20
+langchain-aws==1.4.3
+    # via performops
+langchain-core==1.2.28
     # via
     #   langchain-amazon-nova
+    #   langchain-aws
     #   langchain-openai
 langchain-openai==1.1.11
     # via performops
@@ -85,6 +100,8 @@ multidict==6.7.1
     # via
     #   aiohttp
     #   yarl
+numpy==2.4.4
+    # via langchain-aws
 openai==2.29.0
     # via
     #   langchain-amazon-nova
@@ -104,6 +121,7 @@ pycparser==3.0 ; implementation_name != 'PyPy' and platform_python_implementatio
 pydantic==2.12.5
     # via
     #   fastapi
+    #   langchain-aws
     #   langchain-core
     #   langsmith
     #   openai
@@ -114,6 +132,8 @@ pydantic-settings==2.13.1
     # via performops
 pymysql==1.1.2
     # via aiomysql
+python-dateutil==2.9.0.post0
+    # via botocore
 python-dotenv==1.2.2
     # via pydantic-settings
 pyyaml==6.0.3
@@ -127,6 +147,10 @@ requests==2.32.5
     #   tiktoken
 requests-toolbelt==1.0.0
     # via langsmith
+s3transfer==0.16.0
+    # via boto3
+six==1.17.0
+    # via python-dateutil
 sniffio==1.3.1
     # via openai
 sonyflake==2.0.2
@@ -160,7 +184,9 @@ typing-inspection==0.4.2
     #   pydantic
     #   pydantic-settings
 urllib3==2.6.3
-    # via requests
+    # via
+    #   botocore
+    #   requests
 uuid-utils==0.14.1
     # via
     #   langchain-core

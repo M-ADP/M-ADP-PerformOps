@@ -7,7 +7,7 @@ from src.core.llm import LLM
 
 logger = logging.getLogger(__name__)
 
-BEDROCK_MODEL_ID = "us.amazon.nova-pro-v1:0"
+BEDROCK_MODEL_ID = "apac.amazon.nova-pro-v1:0"
 
 
 class NovaLLM(LLM):
@@ -40,9 +40,7 @@ class NovaLLM(LLM):
                 raise ValueError("LLM returned empty response")
             return content
         except Exception as e:
-            logger.error(
-                f"[NovaLLM] failed. prompt length={len(prompt)}, error={e}"
-            )
+            logger.error(f"[NovaLLM] failed. prompt length={len(prompt)}, error={e}")
             raise
 
     async def _batch(self, prompts: List[str]) -> List[Any]:

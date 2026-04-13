@@ -37,7 +37,7 @@ class OutputParser(ABC, Generic[T]):
         cleaned = re.sub(r"^```(?:json)?\s*", "", response.strip(), flags=re.IGNORECASE)
         cleaned = re.sub(r"\s*```$", "", cleaned.strip())
         try:
-            return json.loads(cleaned)
+            return json.loads(cleaned, strict=False)
         except json.JSONDecodeError as e:
             logger.error(
                 f"[OutputParser] JSON parse failed. response={response!r}, error={e}"

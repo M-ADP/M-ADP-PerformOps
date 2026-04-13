@@ -201,6 +201,7 @@ class BasePerformOpsPlanner(PerformOpsPlanner):
         analysis_result: PerformOpsAnalysisResult,
         feedback: Optional[str] = None,
     ) -> PerformOpsPlan:
+        await self._ensure_user_actions()
         user_actions_json = self._build_user_actions_json()
         abstract_plans = await self._generate_abstract_plans(analysis_result, feedback)
 
@@ -238,6 +239,19 @@ class BasePerformOpsPlanner(PerformOpsPlanner):
             response = await self._abstract_llm.chat(variables=base_variables)
 
         return self._abstract_parser.parse(response)
+
+    async def _ensure_user_actions(self) -> None:
+        if UserActionStore.get():
+            return
+        from src.infra.client.apidog_client import ApidogClient
+        import logging
+        _logger = logging.getLogger(__name__)
+        _logger.warning("[Planner] UserActionStore empty — reloading from Apidog")
+        actions = await ApidogClient().fetch_user_actions()
+        if not actions:
+            raise RuntimeError("[Planner] Apidog reload 실패 — UserAction 없음")
+        UserActionStore.set(actions)
+        _logger.info(f"[Planner] UserActionStore reloaded: {len(actions)} actions")
 
     @staticmethod
     def _build_user_actions_json() -> str:
