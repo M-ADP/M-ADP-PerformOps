@@ -2,6 +2,6 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_asyn
 
 from src.common.config.database import DatabaseConfig
 
-engine = create_async_engine(DatabaseConfig.URL)
+engine = create_async_engine(DatabaseConfig.URL, connect_args={"ssl": False})
 
 AsyncSessionFactory = async_sessionmaker(engine, expire_on_commit=False)
