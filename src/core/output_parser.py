@@ -142,33 +142,26 @@ class PlanOutputParser(OutputParser[PerformOpsPlan]):
         for plan, tool_resp in zip(abstract_plans, tool_responses):
             tool = self._parse_tool_response(tool_resp)
             if tool is None:
-                # 대응 API 없음 → action만 기록, http 정보 비움
-                actions.append(
-                    PlanAction(
-                        action=plan.action,
-                        reason=plan.reason,
-                        http_method="",
-                        http_path="",
-                        http_body="",
-                    )
+                logger.info(
+                    f"[PlanOutputParser] Apidog에 대응 API 없음 — action 제외: {plan.action!r}"
                 )
-            else:
-                actions.append(
-                    PlanAction(
-                        action=plan.action,
-                        reason=plan.reason,
-                        http_method=tool["method"],
-                        http_path=tool["path"],
-                        http_body=json.dumps(
-                            tool.get("body") or {}, ensure_ascii=False
-                        ),
-                        user_action=UserAction(
-                            method=tool["method"],
-                            path=tool["path"],
-                            summary=plan.action,
-                        ),
-                    )
+                continue
+            actions.append(
+                PlanAction(
+                    action=plan.action,
+                    reason=plan.reason,
+                    http_method=tool["method"],
+                    http_path=tool["path"],
+                    http_body=json.dumps(
+                        tool.get("body") or {}, ensure_ascii=False
+                    ),
+                    user_action=UserAction(
+                        method=tool["method"],
+                        path=tool["path"],
+                        summary=plan.action,
+                    ),
                 )
+            )
         return PerformOpsPlan(actions=actions)
 
     def _parse_tool_response(self, response: str) -> dict | None:
