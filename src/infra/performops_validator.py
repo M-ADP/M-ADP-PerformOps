@@ -37,17 +37,17 @@ Evaluate the consistency between the analysis result and the action plan below.
 ## Action Plan
 {plan_actions}
 
-## Evaluation Criteria
-1. Does the action plan address the problems identified in the analysis?
-2. Is the reason for each action logically connected to the analysis result?
-3. Are there any major issues from the analysis that are missing from the plan?
+## 평가 기준
+1. 액션 플랜이 분석에서 식별된 문제를 해결하는가?
+2. 각 액션의 이유가 분석 결과와 논리적으로 연결되는가?
+3. 분석에서 주요 이슈가 플랜에서 누락되지 않았는가?
 
-IMPORTANT: Return ONLY the JSON format below. No explanations, no additional text. Use English only.
-If approved is false, include specific feedback on what is lacking and what must be included in the revised plan.
+중요: 아래 JSON 형식만 반환하세요. 설명이나 추가 텍스트 없이 반드시 한국어로 작성하세요.
+approved가 false인 경우, 부족한 점과 수정된 플랜에 반드시 포함해야 할 내용을 구체적으로 작성하세요.
 
 {{
   "approved": true,
-  "feedback": "Empty string if approved, specific improvement requirements if rejected"
+  "feedback": "승인 시 빈 문자열, 반려 시 구체적인 개선 요구사항"
 }}"""
 
 
@@ -264,7 +264,7 @@ class PerformOpsValidatorImpl(PerformOpsValidator):
 
     @staticmethod
     def _build_rule_feedback(failed_rules: list[RuleCheckResult]) -> str:
-        lines = ["Please fix the following issues and re-plan:"]
+        lines = ["아래 문제를 수정하고 다시 플랜을 작성하세요:"]
         for rule in failed_rules:
             lines.append(f"- [{rule.name}] {rule.detail}")
         return "\n".join(lines)

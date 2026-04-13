@@ -28,13 +28,13 @@ SYNTHESIS_PROMPT = """You are a synthesis agent. Below are analysis results from
 ## Traffic Agent
 {traffic_analysis}
 
-Correlate findings across all three domains and produce a unified root cause analysis.
-Identify cross-domain causal chains (e.g. traffic spike → CPU saturation → pod crash).
+세 도메인의 분석 결과를 상관 분석하여 통합 근본 원인을 도출하세요.
+도메인 간 인과 관계 체인(예: 트래픽 급증 → CPU 포화 → 파드 크래시)을 파악하세요.
 
-IMPORTANT: Return ONLY the JSON below. English only.
+중요: 아래 JSON 형식만 반환하세요. 반드시 한국어로 작성하세요.
 
 {{
-  "result": "Unified root cause analysis integrating infrastructure, application, and traffic findings"
+  "result": "인프라, 애플리케이션, 트래픽 분석을 통합한 근본 원인 분석 요약"
 }}"""
 
 

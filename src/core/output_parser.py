@@ -34,13 +34,25 @@ class OutputParser(ABC, Generic[T]):
         raise NotImplementedError
 
     def _extract_json(self, response: str):
-        cleaned = re.sub(r"^```(?:json)?\s*", "", response.strip(), flags=re.IGNORECASE)
-        cleaned = re.sub(r"\s*```$", "", cleaned.strip())
+        # 마크다운 코드 블록 제거
+        cleaned = re.sub(r"```(?:json)?\s*", "", response.strip(), flags=re.IGNORECASE)
+        cleaned = cleaned.strip()
+
+        # JSON 파싱을 방해하는 제어 문자 제거 (\t \n \r 는 유지)
+        cleaned = re.sub(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]", "", cleaned)
+
         try:
             return json.loads(cleaned, strict=False)
-        except json.JSONDecodeError as e:
+        except json.JSONDecodeError:
+            # 응답 전체에서 JSON 객체 블록만 추출해 재시도
+            match = re.search(r"\{[\s\S]*\}", cleaned)
+            if match:
+                try:
+                    return json.loads(match.group(), strict=False)
+                except json.JSONDecodeError:
+                    pass
             logger.error(
-                f"[OutputParser] JSON parse failed. response={response!r}, error={e}"
+                f"[OutputParser] JSON parse failed. response={response!r}"
             )
             raise
 

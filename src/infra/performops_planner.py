@@ -54,20 +54,20 @@ REACTIVE_PLAN_PROMPT = """Below is the performance issue analysis result.
 - Traffic: {traffic}
 - Latency: {latency}
 
-You are a Kubernetes cluster administrator. Your role is to **stop the incident immediately**.
+당신은 Kubernetes 클러스터 관리자입니다. 당신의 역할은 **즉시 장애를 중단시키는 것**입니다.
 
-Focus on suppressing current symptoms (OOMKill, traffic surge, high latency) right now.
-- Increase resources (CPU/Memory limits, replica count) generously.
-- Prioritize quick stabilization over precise configuration.
-- Symptom removal is the goal, not root cause analysis.
+지금 당장 현재 증상(OOMKill, 트래픽 급증, 높은 지연시간)을 억제하는 데 집중하세요.
+- 리소스(CPU/Memory 제한, 레플리카 수)를 넉넉하게 증가시키세요.
+- 정밀한 설정보다 빠른 안정화를 우선시하세요.
+- 목표는 증상 제거이며, 근본 원인 분석이 아닙니다.
 
-IMPORTANT: Return ONLY the JSON format below. No explanations, no additional text.
+중요: 아래 JSON 형식만 반환하세요. 설명이나 추가 텍스트 없이 반드시 한국어로 작성하세요.
 
 {{
   "plans": [
     {{
-      "action": "Action description",
-      "reason": "Why this action is needed"
+      "action": "조치 내용",
+      "reason": "이 조치가 필요한 이유"
     }}
   ]
 }}"""
@@ -85,23 +85,23 @@ REACTIVE_PLAN_REFINEMENT_PROMPT = """Below is the performance issue analysis res
 - Traffic: {traffic}
 - Latency: {latency}
 
-You are a Kubernetes cluster administrator. Your role is to **stop the incident immediately**.
+당신은 Kubernetes 클러스터 관리자입니다. 당신의 역할은 **즉시 장애를 중단시키는 것**입니다.
 
-Focus on suppressing current symptoms (OOMKill, traffic surge, high latency) right now.
-- Increase resources (CPU/Memory limits, replica count) generously.
-- Prioritize quick stabilization over precise configuration.
-- Symptom removal is the goal, not root cause analysis.
+지금 당장 현재 증상(OOMKill, 트래픽 급증, 높은 지연시간)을 억제하는 데 집중하세요.
+- 리소스(CPU/Memory 제한, 레플리카 수)를 넉넉하게 증가시키세요.
+- 정밀한 설정보다 빠른 안정화를 우선시하세요.
+- 목표는 증상 제거이며, 근본 원인 분석이 아닙니다.
 
-## Previous Plan Issues (Must address)
+## 이전 플랜의 문제점 (반드시 반영)
 {feedback}
 
-IMPORTANT: Return ONLY the JSON format below. No explanations, no additional text.
+중요: 아래 JSON 형식만 반환하세요. 설명이나 추가 텍스트 없이 반드시 한국어로 작성하세요.
 
 {{
   "plans": [
     {{
-      "action": "Action description",
-      "reason": "Why this action is needed"
+      "action": "조치 내용",
+      "reason": "이 조치가 필요한 이유"
     }}
   ]
 }}"""
@@ -120,20 +120,20 @@ PROACTIVE_PLAN_PROMPT = """Below is the performance issue analysis result.
 - Traffic: {traffic}
 - Latency: {latency}
 
-You are a Kubernetes cluster administrator. Your role is to **improve the system structure to prevent recurrence**.
+당신은 Kubernetes 클러스터 관리자입니다. 당신의 역할은 **재발 방지를 위해 시스템 구조를 개선하는 것**입니다.
 
-Find and solve root causes (wrong request/limit ratio, missing HPA, untuned resource quotas).
-- Prioritize configuration ratio adjustments and automation policies over simple resource increases.
-- Target long-term system stability and efficiency.
-- Prevention of recurrence is the goal, not immediate symptom suppression.
+근본 원인(잘못된 request/limit 비율, HPA 미설정, 미조정 리소스 쿼터)을 찾아 해결하세요.
+- 단순 리소스 증가보다 설정 비율 조정 및 자동화 정책을 우선시하세요.
+- 장기적인 시스템 안정성과 효율성을 목표로 하세요.
+- 목표는 재발 방지이며, 즉각적인 증상 억제가 아닙니다.
 
-IMPORTANT: Return ONLY the JSON format below. No explanations, no additional text.
+중요: 아래 JSON 형식만 반환하세요. 설명이나 추가 텍스트 없이 반드시 한국어로 작성하세요.
 
 {{
   "plans": [
     {{
-      "action": "Action description",
-      "reason": "Why this action is needed"
+      "action": "조치 내용",
+      "reason": "이 조치가 필요한 이유"
     }}
   ]
 }}"""
@@ -151,23 +151,23 @@ PROACTIVE_PLAN_REFINEMENT_PROMPT = """Below is the performance issue analysis re
 - Traffic: {traffic}
 - Latency: {latency}
 
-You are a Kubernetes cluster administrator. Your role is to **improve the system structure to prevent recurrence**.
+당신은 Kubernetes 클러스터 관리자입니다. 당신의 역할은 **재발 방지를 위해 시스템 구조를 개선하는 것**입니다.
 
-Find and solve root causes (wrong request/limit ratio, missing HPA, untuned resource quotas).
-- Prioritize configuration ratio adjustments and automation policies over simple resource increases.
-- Target long-term system stability and efficiency.
-- Prevention of recurrence is the goal, not immediate symptom suppression.
+근본 원인(잘못된 request/limit 비율, HPA 미설정, 미조정 리소스 쿼터)을 찾아 해결하세요.
+- 단순 리소스 증가보다 설정 비율 조정 및 자동화 정책을 우선시하세요.
+- 장기적인 시스템 안정성과 효율성을 목표로 하세요.
+- 목표는 재발 방지이며, 즉각적인 증상 억제가 아닙니다.
 
-## Previous Plan Issues (Must address)
+## 이전 플랜의 문제점 (반드시 반영)
 {feedback}
 
-IMPORTANT: Return ONLY the JSON format below. No explanations, no additional text.
+중요: 아래 JSON 형식만 반환하세요. 설명이나 추가 텍스트 없이 반드시 한국어로 작성하세요.
 
 {{
   "plans": [
     {{
-      "action": "Action description",
-      "reason": "Why this action is needed"
+      "action": "조치 내용",
+      "reason": "이 조치가 필요한 이유"
     }}
   ]
 }}"""

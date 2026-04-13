@@ -15,16 +15,16 @@ APPLICATION_AGENT_PROMPT = """Below is the application status for {app_deploymen
 ## Pod Logs
 {pod_log}
 
-Analyze application health focusing on pod restarts, OOMKill, crash loops, error patterns in logs, and deployment issues.
-For each metric provide: state (current condition), change (recent trend), basis (evidence used).
-Provide an overall application analysis summary.
+파드 재시작, OOMKill, 크래시 루프, 로그 에러 패턴, 배포 이슈를 중점으로 애플리케이션 상태를 분석하세요.
+각 메트릭에 대해: state (현재 상태), change (최근 추세), basis (근거 데이터)를 작성하세요.
+전반적인 애플리케이션 근본 원인 분석 요약을 작성하세요.
 
-IMPORTANT: Return ONLY the JSON below. English only.
+중요: 아래 JSON 형식만 반환하세요. 반드시 한국어로 작성하세요.
 
 {{
   "deployment_status": {{"state": "...", "change": "...", "basis": "..."}},
   "pod_log": {{"state": "...", "change": "...", "basis": "..."}},
-  "analysis": "Application root cause analysis summary"
+  "analysis": "애플리케이션 근본 원인 분석 요약"
 }}"""
 
 

@@ -24,14 +24,14 @@ SUMMARY_PROMPT = """Below is the performance issue analysis result and action pl
 ## Action Plan
 {plans}
 
-Based on the above, provide an overall summary and severity level.
+위 내용을 바탕으로 전반적인 요약과 심각도를 작성하세요.
 
-IMPORTANT: Return ONLY the JSON format below. No explanations, no additional text. Use English only.
-Severity must be one of: "low", "medium", "high".
-Summary must include the current situation and the actions the user should take (including user actions).
+중요: 아래 JSON 형식만 반환하세요. 설명이나 추가 텍스트 없이 반드시 한국어로 작성하세요.
+severity는 반드시 "low", "medium", "high" 중 하나여야 합니다.
+summary는 현재 상황과 사용자가 취해야 할 조치(사용자 액션 포함)를 포함해야 합니다.
 
 {{
-  "summary": "Overall situation summary and user action guidance",
+  "summary": "현재 상황 요약 및 사용자 조치 안내",
   "severity": "low | medium | high"
 }}"""
 

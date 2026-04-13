@@ -18,16 +18,16 @@ CPU usage: {cpu}
 Memory usage: {memory}
 Resource config: {app_deployment_resource}
 
-Analyze infrastructure health focusing on CPU saturation, memory pressure, node capacity, and resource contention.
-For each metric provide: state (current condition), change (recent trend), basis (evidence used).
-Provide an overall infrastructure analysis summary.
+CPU 포화, 메모리 압박, 노드 용량, 리소스 경합을 중점으로 인프라 상태를 분석하세요.
+각 메트릭에 대해: state (현재 상태), change (최근 추세), basis (근거 데이터)를 작성하세요.
+전반적인 인프라 근본 원인 분석 요약을 작성하세요.
 
-IMPORTANT: Return ONLY the JSON below. English only.
+중요: 아래 JSON 형식만 반환하세요. 반드시 한국어로 작성하세요.
 
 {{
   "project_resource": {{"state": "...", "change": "...", "basis": "..."}},
   "app_deployment_resource": {{"state": "...", "change": "...", "basis": "..."}},
-  "analysis": "Infrastructure root cause analysis summary"
+  "analysis": "인프라 근본 원인 분석 요약"
 }}"""
 
 

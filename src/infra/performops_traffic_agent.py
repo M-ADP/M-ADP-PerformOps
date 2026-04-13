@@ -15,16 +15,16 @@ TRAFFIC_AGENT_PROMPT = """Below is the traffic and latency data for {app_deploym
 ## Latency (P95)
 {latency}
 
-Analyze traffic patterns focusing on request rate anomalies, error rate spikes, P95 latency trends, and Istio-level issues.
-For each metric provide: state (current condition), change (recent trend), basis (evidence used).
-Provide an overall traffic analysis summary.
+요청 속도 이상, 에러율 급증, P95 지연시간 추세, Istio 레벨 이슈를 중점으로 트래픽 패턴을 분석하세요.
+각 메트릭에 대해: state (현재 상태), change (최근 추세), basis (근거 데이터)를 작성하세요.
+전반적인 트래픽 근본 원인 분석 요약을 작성하세요.
 
-IMPORTANT: Return ONLY the JSON below. English only.
+중요: 아래 JSON 형식만 반환하세요. 반드시 한국어로 작성하세요.
 
 {{
   "traffic": {{"state": "...", "change": "...", "basis": "..."}},
   "latency": {{"state": "...", "change": "...", "basis": "..."}},
-  "analysis": "Traffic root cause analysis summary"
+  "analysis": "트래픽 근본 원인 분석 요약"
 }}"""
 
 

@@ -39,22 +39,23 @@ Analyze the current situation and select the more appropriate plan.
 
 ---
 
-## Selection Criteria
-- **Choose Reactive when**: An active incident is in progress or service disruption risk is high. Quick stabilization takes priority over long-term optimization.
-- **Choose Proactive when**: The root cause is clear and a repeating pattern is observed. Preventing recurrence is more effective than immediate action.
+## 선택 기준
+- **Reactive 선택 시**: 현재 장애가 진행 중이거나 서비스 중단 위험이 높을 때. 장기 최적화보다 빠른 안정화가 우선입니다.
+- **Proactive 선택 시**: 근본 원인이 명확하고 반복 패턴이 관찰될 때. 즉각적인 조치보다 재발 방지가 더 효과적입니다.
 
-IMPORTANT: Return ONLY the JSON format below. No explanations, no additional text. Use English only.
+중요: 아래 JSON 형식만 반환하세요. 설명이나 추가 텍스트 없이 반드시 한국어로 작성하세요.
+selected 값은 반드시 "reactive" 또는 "proactive" 중 하나여야 합니다.
 
 {{
   "selected": "reactive",
-  "reason": "Brief reason for selection"
+  "reason": "선택 이유 요약"
 }}
 
-or
+또는
 
 {{
   "selected": "proactive",
-  "reason": "Brief reason for selection"
+  "reason": "선택 이유 요약"
 }}"""
 
 
