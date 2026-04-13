@@ -703,6 +703,21 @@ wheels = [
 ]
 
 [[package]]
+name = "langchain-amazon-nova"
+version = "1.0.1"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "httpx" },
+    { name = "langchain-core" },
+    { name = "openai" },
+    { name = "typing-extensions" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/f6/1a/e1a6a7d196bbaffc4e62ba25228973aa6a9ff07ed132731c576527641589/langchain_amazon_nova-1.0.1.tar.gz", hash = "sha256:a283bfadbae8f688c33bb841493f312167561f16f303e307f4d87a1813c5f54c", size = 91283, upload-time = "2025-12-07T17:09:32.345Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/42/f9/34ef5ec38eb1520b890fa382e418a8937d0198e3612e0e2b997594736ac2/langchain_amazon_nova-1.0.1-py3-none-any.whl", hash = "sha256:2e9e5dbcb5e748bc056519b6a331c89ebb764d7ea37f09886144b61727e99f0e", size = 13952, upload-time = "2025-12-07T17:09:30.971Z" },
+]
+
+[[package]]
 name = "langchain-core"
 version = "1.2.20"
 source = { registry = "https://pypi.org/simple" }
@@ -945,6 +960,7 @@ dependencies = [
     { name = "asyncpg" },
     { name = "cryptography" },
     { name = "fastapi" },
+    { name = "langchain-amazon-nova" },
     { name = "langchain-openai" },
     { name = "pydantic-settings" },
     { name = "sonyflake" },
@@ -959,6 +975,7 @@ requires-dist = [
     { name = "asyncpg", specifier = ">=0.31.0" },
     { name = "cryptography", specifier = ">=46.0.5" },
     { name = "fastapi", specifier = ">=0.135.1" },
+    { name = "langchain-amazon-nova", specifier = ">=1.0.1" },
     { name = "langchain-openai", specifier = ">=1.1.11" },
     { name = "pydantic-settings", specifier = ">=2.13.1" },
     { name = "sonyflake", specifier = ">=2.0.2" },
