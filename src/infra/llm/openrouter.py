@@ -24,9 +24,9 @@ class ChatOpenRouter(ChatOpenAI):
 class OpenRouterLLM(LLM):
     def __init__(
         self,
-        model: str = "deepseek/deepseek-chat-v3-0324",
+        model: str = "google/gemini-2.0-flash-001",
         template: Optional[str] = None,
-        temperature: float = 1.0,
+        temperature: float = 0.3,
         max_tokens: Optional[int] = None,
     ):
         super().__init__(
