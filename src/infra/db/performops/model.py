@@ -13,6 +13,7 @@ class PerformOps(Base):
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=False)
 
     project_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    parent_id: Mapped[Optional[int]] = mapped_column(BigInteger, ForeignKey("performops.id"), nullable=True)
 
     app_deployment_name: Mapped[str] = mapped_column(String, nullable=False)
 

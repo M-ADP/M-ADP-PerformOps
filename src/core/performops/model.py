@@ -1,3 +1,4 @@
+from __future__ import annotations
 from dataclasses import field
 from pydantic.dataclasses import dataclass
 from datetime import datetime
@@ -26,8 +27,10 @@ class Performops:
     cause: str
     severity: str
     id: int | None = None
+    parent_id: int | None = None
     created_at: datetime = field(default_factory=datetime.utcnow)
     actions: List[PerformOpsAction] = field(default_factory=list)
+    children: List[Performops] = field(default_factory=list)
 
 
 @dataclass
@@ -164,6 +167,7 @@ class PerformOpsResult:
     analysis_result: PerformOpsAnalysisResult
     plan: PerformOpsPlan
     summary: PerformOpsSummary
+    parent_id: int | None = None
 
     @property
     def summary_text(self) -> str:

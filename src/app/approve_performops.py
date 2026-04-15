@@ -6,6 +6,7 @@ from fastapi import BackgroundTasks, Depends
 
 from src.app.base_usecase import BaseUseCase
 from src.common.config.resource_manager import ResourceManagerConfig
+from src.common.sse import sse_manager
 from src.core.performops.core import PerformOpsCore
 from src.core.performops.model import ActionState, Performops, PerformOpsAction
 from src.core.uow import UnitOfWork
@@ -58,25 +59,34 @@ class ApprovePerformopsUseCase(BaseUseCase):
             self._start_in_background,
             original.project_id,
             original.app_deployment_name,
+            original.id,
         )
 
         return original
 
     async def _start_in_background(
-        self, project_id: int, app_deployment_name: str
+        self, project_id: int, app_deployment_name: str, parent_id: int
     ) -> None:
         try:
+            async def progress_callback(msg: str):
+                sse_manager.broadcast(project_id, msg, event_type="progress")
+
             new_result = await self.performops_core.start(
                 project_id=project_id,
                 app_deployment_name=app_deployment_name,
+                parent_id=parent_id,
+                on_progress=progress_callback
             )
             async with AsyncSessionFactory() as session:
                 async with SqlAlchemyUnitOfWork(session) as uow:
                     await uow.performops.save(new_result)
+            
+            sse_manager.broadcast(project_id, "분석 완료! 목록이 갱신됩니다.", event_type="completed")
             logger.info(
                 f"[approve] background analysis done: project_id={project_id}, app={app_deployment_name}"
             )
         except Exception as e:
+            sse_manager.broadcast(project_id, f"분석 중 오류 발생: {e}", event_type="error")
             logger.error(
                 f"[approve] background analysis failed: project_id={project_id}, error={e}"
             )

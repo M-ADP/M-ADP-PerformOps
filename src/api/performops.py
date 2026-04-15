@@ -1,18 +1,28 @@
+import json
 from typing import List
 
 from fastapi import APIRouter, BackgroundTasks, Body, Depends
+from fastapi.responses import StreamingResponse
 
 from src.app.approve_performops import ApprovePerformopsUseCase
 from src.app.get_list import GetPerformopsListUseCase
 from src.app.start_performops import StartPerformopsListUseCase
 from src.common.schema import CursorPage, CursorRequest, SuccessResponse
+from src.common.sse import sse_manager
 from src.core.performops.model import Performops, PerformOpsResult
 
-performops_router = APIRouter(prefix="/performops", tags=["performops"])
+# prefix를 제거하고 각 경로에 직접 설정 (우선순위 제어 용이)
+performops_router = APIRouter(tags=["performops"])
 
+@performops_router.get("/performops/sse/stream/{project_id}")
+async def sse_events(project_id: int):
+    async def event_generator():
+        async for data in sse_manager.subscribe(project_id):
+            yield f"data: {json.dumps(data, ensure_ascii=False)}\n\n"
+    return StreamingResponse(event_generator(), media_type="text/event-stream")
 
 @performops_router.get(
-    "/{project_id}",
+    "/performops/{project_id}",
     response_model=SuccessResponse[CursorPage[Performops]],
 )
 async def get_performops(
@@ -23,16 +33,15 @@ async def get_performops(
     data = await usecase(project_id=project_id, cursor_request=cursor_request)
     return SuccessResponse(message="ok", data=data)
 
-
 @performops_router.post(
-    "/{performops_id}/approve",
+    "/performops/{performops_id}/approve",
     response_model=SuccessResponse[Performops],
     status_code=202,
 )
 async def approve_performops(
     performops_id: int,
     background_tasks: BackgroundTasks,
-    action_ids: List[int] = Body(..., description="action id list to execute (in planned order)"),
+    action_ids: List[int] = Body(..., description="action id list to execute"),
     usecase: ApprovePerformopsUseCase = Depends(ApprovePerformopsUseCase),
 ):
     data = await usecase(
@@ -42,9 +51,8 @@ async def approve_performops(
     )
     return SuccessResponse(message="ok", data=data)
 
-
 @performops_router.post(
-    "/{project_id}/{app_deployment_name}",
+    "/performops/{project_id}/{app_deployment_name}",
     response_model=SuccessResponse[PerformOpsResult],
 )
 async def start_performops(

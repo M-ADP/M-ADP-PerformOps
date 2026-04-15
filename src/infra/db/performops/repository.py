@@ -25,20 +25,54 @@ class PerformopsRepositoryImpl(PerformopsRepository):
     async def get_by_project_id(
         self, project_id: int, cursor_request: CursorRequest
     ) -> CursorPage[Performops]:
-        query = select(PerformOps).where(PerformOps.project_id == project_id)
+        # 1. 루트(parent_id IS NULL) 항목들만 먼저 조회 (페이지네이션 적용)
+        query = select(PerformOps).where(
+            PerformOps.project_id == project_id,
+            PerformOps.parent_id.is_(None)
+        )
 
         if cursor_request.cursor is not None:
-            query = query.where(PerformOps.id > cursor_request.cursor)
+            query = query.where(PerformOps.id < cursor_request.cursor) # 최신순(내림차순) 기준
 
-        query = query.order_by(PerformOps.id).limit(cursor_request.size + 1)
+        query = query.order_by(PerformOps.id.desc()).limit(cursor_request.size + 1)
 
         result = await self.session.execute(query)
-        rows = result.scalars().all()
+        root_rows = result.scalars().all()
 
-        has_next = len(rows) > cursor_request.size
-        items = [self._to_domain(row) for row in rows[: cursor_request.size]]
+        has_next = len(root_rows) > cursor_request.size
+        roots = root_rows[: cursor_request.size]
 
-        return CursorPage(items=items, has_next=has_next)
+        if not roots:
+            return CursorPage(items=[], has_next=False)
+
+        # 2. 조회된 루트들의 모든 자손(descendants)을 한꺼번에 가져오기
+        # (간단하게 현재 프로젝트의 모든 parent_id가 있는 항목을 가져와서 메모리에서 조립)
+        all_descendants_query = select(PerformOps).where(
+            PerformOps.project_id == project_id,
+            PerformOps.parent_id != None
+        )
+        desc_result = await self.session.execute(all_descendants_query)
+        all_descendants = desc_result.scalars().all()
+
+        # 3. 메모리 내 조립 (Tree 구성)
+        all_items_map = {row.id: self._to_domain(row) for row in roots + list(all_descendants)}
+        
+        # 관계 맺기
+        final_roots = []
+        for row in roots:
+            final_roots.append(all_items_map[row.id])
+
+        for row in all_descendants:
+            if row.parent_id in all_items_map:
+                parent = all_items_map[row.parent_id]
+                child = all_items_map[row.id]
+                parent.children.append(child)
+        
+        # 자식들도 시간순 정렬
+        for item in all_items_map.values():
+            item.children.sort(key=lambda x: x.created_at)
+
+        return CursorPage(items=final_roots, has_next=has_next)
 
     async def save(self, performops_result: PerformOpsResult) -> Performops:
         model = self._to_model(performops_result)
@@ -84,6 +118,7 @@ class PerformopsRepositoryImpl(PerformopsRepository):
         return Performops(
             id=model.id,
             project_id=model.project_id,
+            parent_id=model.parent_id,
             app_deployment_name=model.app_deployment_name,
             summary=model.summary,
             influence=model.influence,
@@ -108,6 +143,7 @@ class PerformopsRepositoryImpl(PerformopsRepository):
         return PerformOps(
             id=IdGenerator.generate_sonyflake_id(),
             project_id=performops_result.project_id,
+            parent_id=performops_result.parent_id,
             app_deployment_name=performops_result.app_deployment_name,
             summary=performops_result.summary_text,
             severity=performops_result.severity,

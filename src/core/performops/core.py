@@ -1,6 +1,6 @@
 import asyncio
 import logging
-from typing import Optional
+from typing import Optional, Callable, Awaitable
 
 from src.core.performops.analysis import PerformOpsAnalysis
 from src.core.performops.judge import PerformOpsJudge
@@ -41,13 +41,17 @@ class PerformOpsCore:
         self,
         project_id: int,
         app_deployment_name: str,
+        parent_id: Optional[int] = None,
+        on_progress: Optional[Callable[[str], Awaitable[None]]] = None,
     ) -> PerformOpsResult:
+        if on_progress: await on_progress("데이터 수집 및 에이전트 분석 시작...")
         # 원인 분석 (데이터 기반 — refinement 대상 아님)
         analysis_result = await self._analysis.analyze(
             project_id=project_id,
             app_deployment_name=app_deployment_name,
         )
 
+        if on_progress: await on_progress("장애 복구 플랜 수립 및 검증 중...")
         # Self-Refinement 루프: Validator 동의 시까지 반복
         plan, validation_result = await self._refine_plan(
             analysis_result=analysis_result
@@ -59,6 +63,7 @@ class PerformOpsCore:
                 f"도달 — 마지막 plan으로 진행."
             )
 
+        if on_progress: await on_progress("최종 요약 및 심각도 판정 중...")
         # 요약 + 심각성 도출
         summary = await self._summarizer.summarize(
             analysis_result=analysis_result,
@@ -71,6 +76,7 @@ class PerformOpsCore:
             analysis_result=analysis_result,
             plan=plan,
             summary=summary,
+            parent_id=parent_id,
         )
 
     async def _refine_plan(
