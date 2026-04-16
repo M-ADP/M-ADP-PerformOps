@@ -4,7 +4,7 @@ from src.common.const.vault import VAULT_ENV_FILE
 
 
 class _Settings(BaseSettings):
-    prometheus_url: str
+    monitoring_url: str
 
     class Config:
         env_file = VAULT_ENV_FILE
@@ -12,5 +12,5 @@ class _Settings(BaseSettings):
         extra = "ignore"
 
 
-class PrometheusConfig:
-    URL: str = _Settings().prometheus_url
+class MonitoringConfig:
+    URL: str = _Settings().monitoring_url

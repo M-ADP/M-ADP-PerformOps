@@ -6,7 +6,7 @@ from src.core.performops.planner import PerformOpsPlanner
 from src.core.performops.summarizer import PerformOpsSummarizer
 from src.core.performops.validator import PerformOpsValidator
 from src.infra.client.http_requester import HttpRequester
-from src.infra.client.prometheus_metrics_analyzer import PrometheusMetricsAnalyzer
+from src.infra.client.monitoring_metrics_analyzer import MonitoringMetricsAnalyzer
 from src.infra.client.resource_manager_workload_state_analyzer import (
     ResourceManagerWorkLoadStateAnalyzer,
 )
@@ -40,7 +40,7 @@ async def get_performops_core() -> PerformOpsCore:
 
 async def get_performops_analysis() -> PerformOpsAnalysis:
     requester = HttpRequester()
-    metrics_analyzer = PrometheusMetricsAnalyzer(requester=requester)
+    metrics_analyzer = MonitoringMetricsAnalyzer(requester=requester)
     workload_state_analyzer = ResourceManagerWorkLoadStateAnalyzer(requester=requester)
 
     return PerformOpsAnalysisImpl(
@@ -60,7 +60,7 @@ async def get_performops_analysis() -> PerformOpsAnalysis:
 async def get_infrastructure_agent() -> InfrastructureAgent:
     requester = HttpRequester()
     return InfrastructureAgentImpl(
-        metrics_analyzer=PrometheusMetricsAnalyzer(requester=requester),
+        metrics_analyzer=MonitoringMetricsAnalyzer(requester=requester),
         workload_state_analyzer=ResourceManagerWorkLoadStateAnalyzer(requester=requester),
     )
 
@@ -75,7 +75,7 @@ async def get_application_agent() -> ApplicationAgent:
 async def get_traffic_agent() -> TrafficAgent:
     requester = HttpRequester()
     return TrafficAgentImpl(
-        metrics_analyzer=PrometheusMetricsAnalyzer(requester=requester),
+        metrics_analyzer=MonitoringMetricsAnalyzer(requester=requester),
     )
 
 
