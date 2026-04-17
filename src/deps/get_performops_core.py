@@ -40,8 +40,10 @@ async def get_performops_core() -> PerformOpsCore:
 
 async def get_performops_analysis() -> PerformOpsAnalysis:
     requester = HttpRequester()
-    metrics_analyzer = MonitoringMetricsAnalyzer(requester=requester)
     workload_state_analyzer = ResourceManagerWorkLoadStateAnalyzer(requester=requester)
+    metrics_analyzer = MonitoringMetricsAnalyzer(
+        requester=requester, workload_state_analyzer=workload_state_analyzer
+    )
 
     return PerformOpsAnalysisImpl(
         infrastructure_agent=InfrastructureAgentImpl(
@@ -59,9 +61,12 @@ async def get_performops_analysis() -> PerformOpsAnalysis:
 
 async def get_infrastructure_agent() -> InfrastructureAgent:
     requester = HttpRequester()
+    workload_state_analyzer = ResourceManagerWorkLoadStateAnalyzer(requester=requester)
     return InfrastructureAgentImpl(
-        metrics_analyzer=MonitoringMetricsAnalyzer(requester=requester),
-        workload_state_analyzer=ResourceManagerWorkLoadStateAnalyzer(requester=requester),
+        metrics_analyzer=MonitoringMetricsAnalyzer(
+            requester=requester, workload_state_analyzer=workload_state_analyzer
+        ),
+        workload_state_analyzer=workload_state_analyzer,
     )
 
 
@@ -74,8 +79,11 @@ async def get_application_agent() -> ApplicationAgent:
 
 async def get_traffic_agent() -> TrafficAgent:
     requester = HttpRequester()
+    workload_state_analyzer = ResourceManagerWorkLoadStateAnalyzer(requester=requester)
     return TrafficAgentImpl(
-        metrics_analyzer=MonitoringMetricsAnalyzer(requester=requester),
+        metrics_analyzer=MonitoringMetricsAnalyzer(
+            requester=requester, workload_state_analyzer=workload_state_analyzer
+        ),
     )
 
 

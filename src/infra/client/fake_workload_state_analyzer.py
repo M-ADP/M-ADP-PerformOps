@@ -11,10 +11,14 @@ class FakeWorkLoadStateAnalyzer(WorkLoadStateAnalyzer):
 
     async def get_app_deployment_resource(self, project_id: int, app_deployment_name: str):
         return {
+            "id": 12345,
             "cpu": {"limit": "2.0", "used": "1.7", "percentage": 85.0, "unit": "cores"},
             "memory": {"limit": "4.0", "used": "3.2", "percentage": 80.0, "unit": "GiB"},
             "instance": {"limit": 3, "used": 3, "percentage": 100.0},
         }
+
+    async def get_app_deployment_id(self, project_id: int, app_deployment_name: str) -> int:
+        return 12345
 
     async def get_app_deployment_events(self, project_id: int, app_deployment_name: str):
         return {

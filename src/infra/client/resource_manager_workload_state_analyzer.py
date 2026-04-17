@@ -46,3 +46,11 @@ class ResourceManagerWorkLoadStateAnalyzer(WorkLoadStateAnalyzer):
             params={"names": app_deployment_name},
         )
         return response["data"][0]
+
+    async def get_app_deployment_id(
+            self,
+            project_id: int,
+            app_deployment_name: str,
+    ) -> int:
+        resource = await self.get_app_deployment_resource(project_id, app_deployment_name)
+        return int(resource["id"])

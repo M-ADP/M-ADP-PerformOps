@@ -33,3 +33,11 @@ class WorkLoadStateAnalyzer(ABC):
             app_deployment_name : str
     ):
         raise NotImplementedError
+
+    @abstractmethod
+    async def get_app_deployment_id(
+            self,
+            project_id: int,
+            app_deployment_name: str
+    ) -> int:
+        raise NotImplementedError
