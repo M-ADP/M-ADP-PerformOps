@@ -1,4 +1,5 @@
 import asyncio
+from datetime import datetime, timedelta, timezone
 
 from src.common.config.monitoring import MonitoringConfig
 from src.core.analyzer.metrics import MetricsAnalyzer
@@ -8,8 +9,9 @@ from src.core.requester import Requester
 
 class MonitoringMetricsAnalyzer(MetricsAnalyzer):
 
-    def __init__(self, requester: Requester, workload_state_analyzer: WorkLoadStateAnalyzer = None):
+    def __init__(self, requester: Requester, user_id: int, workload_state_analyzer: WorkLoadStateAnalyzer = None):
         self._requester = requester
+        self._user_id = user_id
         self._workload_state_analyzer = workload_state_analyzer
         self._base_url = MonitoringConfig.URL
         self._id_cache = {}
@@ -38,14 +40,25 @@ class MonitoringMetricsAnalyzer(MetricsAnalyzer):
         app_id = await self._get_app_deployment_id(project_id, app_deployment_name)
         return f"{self._base_url}/monitoring/app-deployment/{project_id}/{app_id}/resource"
 
+    def _time_params(self) -> dict:
+        end = datetime.now(timezone.utc)
+        start = end - timedelta(hours=1)
+        return {
+            "start": start.strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "end": end.strftime("%Y-%m-%dT%H:%M:%SZ"),
+        }
+
+    def _auth_headers(self) -> dict:
+        return {"X-User-Id": str(self._user_id)}
+
     async def _fetch_traffic(self, project_id: int, app_deployment_name: str):
         url = await self._traffic_url(project_id, app_deployment_name)
-        response = await self._requester.get(url=url)
+        response = await self._requester.get(url=url, headers=self._auth_headers(), params=self._time_params())
         return response["data"]
 
     async def _fetch_resource(self, project_id: int, app_deployment_name: str):
         url = await self._resource_url(project_id, app_deployment_name)
-        response = await self._requester.get(url=url)
+        response = await self._requester.get(url=url, headers=self._auth_headers(), params=self._time_params())
         return response["data"]
 
     async def _fetch_all(self, project_id: int, app_deployment_name: str):
