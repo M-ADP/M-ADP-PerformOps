@@ -3,6 +3,7 @@ from typing import Any, List, Optional
 
 from langchain_aws import ChatBedrockConverse
 
+from src.common.config.bedrock import BedrockConfig
 from src.core.llm import LLM
 
 logger = logging.getLogger(__name__)
@@ -28,7 +29,9 @@ class NovaLLM(LLM):
             model=model,
             temperature=self.temperature,
             max_tokens=self.max_tokens,
-            region_name="ap-northeast-2",
+            region_name=BedrockConfig.AWS_DEFAULT_REGION,
+            aws_access_key_id=BedrockConfig.AWS_ACCESS_KEY_ID,
+            aws_secret_access_key=BedrockConfig.AWS_SECRET_ACCESS_KEY,
         )
 
     async def _call(self, prompt: str) -> Any:
