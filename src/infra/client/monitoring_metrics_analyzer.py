@@ -16,7 +16,7 @@ class MonitoringMetricsAnalyzer(MetricsAnalyzer):
         self._base_url = MonitoringConfig.URL
         self._id_cache = {}
 
-    async def _get_app_deployment_id(self, project_id: int, app_deployment_name: str) -> int:
+    async def _get_app_deployment_id(self, project_id: int, app_deployment_name: str) -> int | str:
         cache_key = f"{project_id}:{app_deployment_name}"
         if cache_key in self._id_cache:
             return self._id_cache[cache_key]

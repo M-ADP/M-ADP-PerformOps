@@ -39,5 +39,5 @@ class WorkLoadStateAnalyzer(ABC):
             self,
             project_id: int,
             app_deployment_name: str
-    ) -> int:
+    ) -> int | str:
         raise NotImplementedError

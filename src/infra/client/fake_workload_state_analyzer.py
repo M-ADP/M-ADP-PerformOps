@@ -17,7 +17,7 @@ class FakeWorkLoadStateAnalyzer(WorkLoadStateAnalyzer):
             "instance": {"limit": 3, "used": 3, "percentage": 100.0},
         }
 
-    async def get_app_deployment_id(self, project_id: int, app_deployment_name: str) -> int:
+    async def get_app_deployment_id(self, project_id: int, app_deployment_name: str) -> int | str:
         return 12345
 
     async def get_app_deployment_events(self, project_id: int, app_deployment_name: str):

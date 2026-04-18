@@ -51,6 +51,6 @@ class ResourceManagerWorkLoadStateAnalyzer(WorkLoadStateAnalyzer):
             self,
             project_id: int,
             app_deployment_name: str,
-    ) -> int:
+    ) -> int | str:
         resource = await self.get_app_deployment_resource(project_id, app_deployment_name)
-        return int(resource["app_id"])
+        return resource["app_id"]
