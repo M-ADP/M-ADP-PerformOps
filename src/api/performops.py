@@ -4,9 +4,9 @@ from typing import List
 from fastapi import APIRouter, BackgroundTasks, Body, Depends
 from fastapi.responses import StreamingResponse
 
-from src.app.approve_performops import ApprovePerformopsUseCase
-from src.app.get_list import GetPerformopsListUseCase
-from src.app.start_performops import StartPerformopsListUseCase
+from src.app.usecase.approve_performops import ApprovePerformopsUseCase
+from src.app.usecase.get_list import GetPerformopsListUseCase
+from src.app.proxy.start_performops import StartPerformopsProxyUseCase
 from src.common.schema import CursorPage, CursorRequest, SuccessResponse
 from src.common.sse import sse_manager
 from src.core.performops.model import Performops, PerformOpsResult
@@ -58,7 +58,12 @@ async def approve_performops(
 async def start_performops(
     project_id: int,
     app_deployment_name: str,
-    usecase: StartPerformopsListUseCase = Depends(StartPerformopsListUseCase),
+    background_tasks: BackgroundTasks,
+    usecase: StartPerformopsProxyUseCase = Depends(StartPerformopsProxyUseCase),
 ):
-    data = await usecase(project_id=project_id, app_deployment_name=app_deployment_name)
-    return SuccessResponse(message="ok", data=data)
+    result = await usecase(
+        project_id=project_id,
+        app_deployment_name=app_deployment_name,
+        background_tasks=background_tasks,
+    )
+    return SuccessResponse(message="ok", data=result)

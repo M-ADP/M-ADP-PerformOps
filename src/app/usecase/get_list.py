@@ -1,6 +1,6 @@
 from fastapi import Depends
 
-from src.app.base_usecase import BaseUseCase
+from src.app.abc.base_usecase import BaseUseCase
 from src.common.schema import CursorPage, CursorRequest
 from src.core.performops.model import Performops
 from src.core.uow import UnitOfWork

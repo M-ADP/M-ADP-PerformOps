@@ -64,3 +64,4 @@ MANIFEST
 *.pid
 .claude
 .env
+docker-compose.yml

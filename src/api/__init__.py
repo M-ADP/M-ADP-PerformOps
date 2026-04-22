@@ -9,6 +9,8 @@ from fastapi.responses import JSONResponse, StreamingResponse
 from starlette.requests import Request
 
 from src.api.performops import performops_router
+from src.api.safe_mode import safe_mode_router
+from src.common.exceptions import AlreadyExistsError, NotFoundError
 from src.common.sse import sse_manager
 from src.core.user_action_store import UserActionStore
 from src.infra.client.apidog_client import ApidogClient
@@ -38,15 +40,25 @@ def register_routers(app: FastAPI) -> None:
 
     # 2. 나머지 라우터 등록
     app.include_router(performops_router)
+    app.include_router(safe_mode_router)
 
     @app.get("/actuator/health")
     async def health_check():
         return {"status": "UP"}
 
 def register_exception_handlers(app: FastAPI) -> None:
+    @app.exception_handler(AlreadyExistsError)
+    async def already_exists_handler(request: Request, exc: AlreadyExistsError):
+        return JSONResponse(status_code=409, content={"detail": str(exc)})
+
+    @app.exception_handler(NotFoundError)
+    async def not_found_handler(request: Request, exc: NotFoundError):
+        return JSONResponse(status_code=404, content={"detail": str(exc)})
+
     @app.exception_handler(JSONDecodeError)
     async def json_decode_exception_handler(request: Request, exc: JSONDecodeError):
         return JSONResponse(status_code=500, content={"detail": f"LLM 응답 파싱 실패: {exc}"})
+
     @app.exception_handler(Exception)
     async def generic_exception_handler(request: Request, exc: Exception):
         return JSONResponse(status_code=500, content={"detail": str(exc)})

@@ -14,6 +14,7 @@ from src.infra.db.base_entity import Base
 
 # Import models to register them with Base
 from src.infra.db.performops.model import PerformOps, PerformOpsAction
+from src.infra.db.safe_mode.model import PerformOpsSafeMode
 
 
 async def init_db():

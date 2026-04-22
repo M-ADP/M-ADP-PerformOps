@@ -1,11 +1,13 @@
 from abc import ABC, abstractmethod
 
 from src.core.performops.repository import PerformopsRepository
+from src.core.safe_mode.repository import SafeModeRepository
 
 
 class UnitOfWork(ABC):
 
     performops: PerformopsRepository
+    safe_mode: SafeModeRepository
 
     @abstractmethod
     async def __aenter__(self):

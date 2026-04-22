@@ -4,7 +4,7 @@ from typing import List
 
 from fastapi import BackgroundTasks, Depends
 
-from src.app.base_usecase import BaseUseCase
+from src.app.abc.base_usecase import BaseUseCase
 from src.common.config.resource_manager import ResourceManagerConfig
 from src.common.sse import sse_manager
 from src.core.performops.core import PerformOpsCore

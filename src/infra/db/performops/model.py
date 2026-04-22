@@ -15,7 +15,7 @@ class PerformOps(Base):
     project_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
     parent_id: Mapped[Optional[int]] = mapped_column(BigInteger, ForeignKey("performops.id"), nullable=True)
 
-    app_deployment_name: Mapped[str] = mapped_column(String, nullable=False)
+    app_deployment_name: Mapped[str] = mapped_column(String(255), nullable=False)
 
     summary: Mapped[str] = mapped_column(Text)
     influence: Mapped[str] = mapped_column(Text)
