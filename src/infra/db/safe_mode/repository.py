@@ -1,4 +1,4 @@
-from sqlalchemy import select, delete
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.common.id_generator import IdGenerator
@@ -22,11 +22,14 @@ class SafeModeRepositoryImpl(SafeModeRepository):
         return self._to_domain(model)
 
     async def delete(self, project_id: int, app_deployment_name: str) -> None:
-        stmt = delete(PerformOpsSafeMode).where(
+        query = select(PerformOpsSafeMode).where(
             PerformOpsSafeMode.project_id == project_id,
             PerformOpsSafeMode.app_deployment_name == app_deployment_name,
         )
-        await self.session.execute(stmt)
+        result = await self.session.execute(query)
+        obj = result.scalar_one_or_none()
+        if obj is not None:
+            await self.session.delete(obj)
 
     async def exists(self, project_id: int, app_deployment_name: str) -> bool:
         query = select(PerformOpsSafeMode).where(

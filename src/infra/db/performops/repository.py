@@ -31,8 +31,8 @@ class PerformopsRepositoryImpl(PerformopsRepository):
             PerformOps.parent_id.is_(None)
         )
 
-        if cursor_request.cursor is not None:
-            query = query.where(PerformOps.id < cursor_request.cursor) # 최신순(내림차순) 기준
+        cursor = cursor_request.cursor if cursor_request.cursor is not None else 9223372036854775807
+        query = query.where(PerformOps.id < cursor)
 
         query = query.order_by(PerformOps.id.desc()).limit(cursor_request.size + 1)
 
