@@ -15,6 +15,37 @@ class MonitoringMetricsAnalyzer(MetricsAnalyzer):
         self._base_url = MonitoringConfig.URL
         self._id_cache = {}
 
+    async def _get_app_deployment_id(self, project_id: int, app_deployment_name: str) -> int | str:
+        cache_key = f"{project_id}:{app_deployment_name}"
+        if cache_key in self._id_cache:
+            return self._id_cache[cache_key]
+
+        if self._workload_state_analyzer:
+            app_id = await self._workload_state_analyzer.get_app_deployment_id(project_id, app_deployment_name)
+            self._id_cache[cache_key] = app_id
+            return app_id
+
+        try:
+            return int(app_deployment_name)
+        except ValueError:
+            return 0
+
+    async def _traffic_url(self, project_id: int, app_deployment_name: str) -> str:
+        app_id = await self._get_app_deployment_id(project_id, app_deployment_name)
+        return f"{self._base_url}/monitoring/app-deployment/{project_id}/{app_id}/traffic"
+
+    async def _resource_url(self, project_id: int, app_deployment_name: str) -> str:
+        app_id = await self._get_app_deployment_id(project_id, app_deployment_name)
+        return f"{self._base_url}/monitoring/app-deployment/{project_id}/{app_id}/resource"
+
+    def _time_params(self) -> dict:
+        end = datetime.now(timezone.utc)
+        start = end - timedelta(hours=1)
+        return {
+            "start": start.strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "end": end.strftime("%Y-%m-%dT%H:%M:%SZ"),
+        }
+
     async def _fetch_traffic(self, project_id: int, app_deployment_name: str):
         url = await self._traffic_url(project_id, app_deployment_name)
         response = await self._requester.get(url=url, params=self._time_params())
