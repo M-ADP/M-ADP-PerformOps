@@ -157,5 +157,6 @@ class ApprovePerformopsUseCase(BaseUseCase):
         return path
 
     async def _get_performops(self, performops_id: int) -> Performops:
-        await self.uow.commit()
-        return await self.uow.performops.get_by_id(performops_id)
+        async with AsyncSessionFactory() as session:
+            async with SqlAlchemyUnitOfWork(session) as uow:
+                return await uow.performops.get_by_id(performops_id)
