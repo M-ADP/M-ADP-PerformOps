@@ -16,11 +16,13 @@ class StartPerformopsListUseCase(BaseUseCase):
         self.performops_core = performops_core
 
     async def __call__(
-        self, project_id: int, app_deployment_name: str
+        self, project_id: int, app_deployment_name: str, is_safe_mode: bool = True
     ) -> tuple[PerformOpsResult, Performops]:
         # 1. LLM 분석은 DB 트랜잭션 밖에서 수행 (수십 초 소요)
         performops_result = await self.performops_core.start(
-            project_id=project_id, app_deployment_name=app_deployment_name
+            project_id=project_id, 
+            app_deployment_name=app_deployment_name,
+            is_safe_mode=is_safe_mode
         )
 
         # 2. 저장 시에만 트랜잭션 사용 (Lock 최소화)

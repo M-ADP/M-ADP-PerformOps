@@ -53,6 +53,7 @@ class PerformOpsCore:
         project_id: int,
         app_deployment_name: str,
         parent_id: Optional[int] = None,
+        is_safe_mode: bool = True,
         on_progress: Optional[Callable[[str], Awaitable[None]]] = None,
     ) -> PerformOpsResult:
         if on_progress: await on_progress("데이터 수집 및 에이전트 분석 시작...")
@@ -67,6 +68,7 @@ class PerformOpsCore:
         security_task = self._run_security_domain(
             project_id=project_id,
             app_deployment_name=app_deployment_name,
+            is_safe_mode=is_safe_mode,
             on_progress=on_progress
         )
 
@@ -125,6 +127,7 @@ class PerformOpsCore:
         self,
         project_id: int,
         app_deployment_name: str,
+        is_safe_mode: bool = True,
         on_progress: Optional[Callable[[str], Awaitable[None]]] = None,
     ) -> tuple[Optional[SecurityAnalysisResult], Optional[SecurityPlan], List[SecurityAction], List[SecurityAction]]:
         if not self._security_analysis or not self._security_planner:
@@ -140,38 +143,32 @@ class PerformOpsCore:
             analysis_result=security_analysis
         )
 
-        # Action Level에 따른 실행
-        executed, pending = self._execute_by_level(security_analysis, security_plan)
+        # 안전 모드 여부에 따른 실행 결정
+        executed, pending = self._execute_by_safety(is_safe_mode, security_plan)
         
         return security_analysis, security_plan, executed, pending
 
-    def _execute_by_level(
+    def _execute_by_safety(
         self, 
-        analysis: SecurityAnalysisResult, 
+        is_safe_mode: bool,
         plan: SecurityPlan
     ) -> tuple[List[SecurityAction], List[SecurityAction]]:
         executed = []
         pending = []
 
-        for action in plan.actions:
-            should_execute = False
-            if action.level == ActionLevel.AUTO:
-                should_execute = True
-            elif action.level == ActionLevel.ESCALATE:
-                # Evidence가 일정 수준 이상(N)이면 자동 실행
-                if analysis.evidence_count >= 3:
-                    should_execute = True
-                else:
-                    should_execute = False
-            elif action.level == ActionLevel.APPROVE:
-                should_execute = False
+        if is_safe_mode:
+            # 안전 모드이면 모든 액션을 pending으로 (수동 승인 필요)
+            logger.info("[Security] Safe Mode is ON. All actions are PENDING.")
+            return [], plan.actions
 
-            if should_execute:
+        for action in plan.actions:
+            # 안전 모드가 꺼져 있으면 API 정보가 있는 모든 액션 실행
+            if action.http_method and action.http_path:
                 # TODO: 실제 API 호출 로직 (Requester 사용)
-                logger.info(f"[Security] AUTO-EXECUTED: {action.action}")
+                logger.info(f"[Security] Safe Mode is OFF. AUTO-EXECUTED: {action.action}")
                 executed.append(action)
             else:
-                logger.info(f"[Security] PENDING (Needs Approval): {action.action}")
+                logger.info(f"[Security] PENDING (No API info available): {action.action}")
                 pending.append(action)
 
         return executed, pending

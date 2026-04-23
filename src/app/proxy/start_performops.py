@@ -25,12 +25,16 @@ class StartPerformopsProxyUseCase(BaseUseCase):
         app_deployment_name: str,
         background_tasks: BackgroundTasks,
     ) -> PerformOpsResult:
+        is_safe_mode = await self.uow.safe_mode.exists(project_id, app_deployment_name)
+
         result, saved = await self.start_usecase(
-            project_id=project_id, app_deployment_name=app_deployment_name
+            project_id=project_id, 
+            app_deployment_name=app_deployment_name,
+            is_safe_mode=is_safe_mode
         )
 
-        is_safe_mode = await self.uow.safe_mode.exists(project_id, app_deployment_name)
         if not is_safe_mode:
+            # 리소스 조치 승인 (보안 조치는 이미 core 내부에서 안전 모드 여부에 따라 실행됨)
             action_ids = [a.id for a in saved.actions if a.id is not None]
             if action_ids:
                 await self.approve_usecase(
