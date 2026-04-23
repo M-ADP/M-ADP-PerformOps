@@ -6,6 +6,7 @@ from fastapi.responses import StreamingResponse
 
 from src.app.usecase.approve_performops import ApprovePerformopsUseCase
 from src.app.usecase.get_list import GetPerformopsListUseCase
+from src.app.usecase.get_list_by_app import GetPerformopsListByAppUseCase
 from src.app.proxy.start_performops import StartPerformopsProxyUseCase
 from src.common.schema import CursorPage, CursorRequest, SuccessResponse
 from src.common.sse import sse_manager
@@ -31,6 +32,23 @@ async def get_performops(
     usecase: GetPerformopsListUseCase = Depends(GetPerformopsListUseCase),
 ):
     data = await usecase(project_id=project_id, cursor_request=cursor_request)
+    return SuccessResponse(message="ok", data=data)
+
+@performops_router.get(
+    "/performops/{project_id}/{app_deployment_name}",
+    response_model=SuccessResponse[CursorPage[Performops]],
+)
+async def get_performops_by_app(
+    project_id: int,
+    app_deployment_name: str,
+    cursor_request: CursorRequest = Depends(),
+    usecase: GetPerformopsListByAppUseCase = Depends(GetPerformopsListByAppUseCase),
+):
+    data = await usecase(
+        project_id=project_id,
+        app_deployment_name=app_deployment_name,
+        cursor_request=cursor_request,
+    )
     return SuccessResponse(message="ok", data=data)
 
 @performops_router.post(

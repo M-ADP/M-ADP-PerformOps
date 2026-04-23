@@ -22,31 +22,7 @@ class PerformopsRepositoryImpl(PerformopsRepository):
     def __init__(self, session: AsyncSession):
         self.session = session
 
-    async def get_by_project_id(
-        self, project_id: int, cursor_request: CursorRequest
-    ) -> CursorPage[Performops]:
-        # 1. 루트(parent_id IS NULL) 항목들만 먼저 조회 (페이지네이션 적용)
-        query = select(PerformOps).where(
-            PerformOps.project_id == project_id,
-            PerformOps.parent_id.is_(None)
-        )
-
-        cursor = cursor_request.cursor if cursor_request.cursor is not None else 9223372036854775807
-        query = query.where(PerformOps.id < cursor)
-
-        query = query.order_by(PerformOps.id.desc()).limit(cursor_request.size + 1)
-
-        result = await self.session.execute(query)
-        root_rows = result.scalars().all()
-
-        has_next = len(root_rows) > cursor_request.size
-        roots = root_rows[: cursor_request.size]
-
-        if not roots:
-            return CursorPage(items=[], has_next=False)
-
-        # 2. 조회된 루트들의 모든 자손(descendants)을 한꺼번에 가져오기
-        # (간단하게 현재 프로젝트의 모든 parent_id가 있는 항목을 가져와서 메모리에서 조립)
+    async def _build_tree(self, project_id: int, roots: list, has_next: bool) -> CursorPage[Performops]:
         all_descendants_query = select(PerformOps).where(
             PerformOps.project_id == project_id,
             PerformOps.parent_id != None
@@ -54,25 +30,60 @@ class PerformopsRepositoryImpl(PerformopsRepository):
         desc_result = await self.session.execute(all_descendants_query)
         all_descendants = desc_result.scalars().all()
 
-        # 3. 메모리 내 조립 (Tree 구성)
         all_items_map = {row.id: self._to_domain(row) for row in roots + list(all_descendants)}
-        
-        # 관계 맺기
-        final_roots = []
-        for row in roots:
-            final_roots.append(all_items_map[row.id])
+
+        final_roots = [all_items_map[row.id] for row in roots]
 
         for row in all_descendants:
             if row.parent_id in all_items_map:
-                parent = all_items_map[row.parent_id]
-                child = all_items_map[row.id]
-                parent.children.append(child)
-        
-        # 자식들도 시간순 정렬
+                all_items_map[row.parent_id].children.append(all_items_map[row.id])
+
         for item in all_items_map.values():
             item.children.sort(key=lambda x: x.created_at)
 
         return CursorPage(items=final_roots, has_next=has_next)
+
+    async def _paginate_roots(
+        self, project_id: int, cursor_request: CursorRequest, extra_filters: list = None
+    ) -> tuple[list, bool]:
+        conditions = [
+            PerformOps.project_id == project_id,
+            PerformOps.parent_id.is_(None),
+        ]
+        if extra_filters:
+            conditions.extend(extra_filters)
+
+        query = select(PerformOps).where(*conditions)
+
+        cursor = cursor_request.cursor if cursor_request.cursor is not None else 9223372036854775807
+        query = query.where(PerformOps.id < cursor)
+        query = query.order_by(PerformOps.id.desc()).limit(cursor_request.size + 1)
+
+        result = await self.session.execute(query)
+        root_rows = result.scalars().all()
+
+        has_next = len(root_rows) > cursor_request.size
+        roots = root_rows[: cursor_request.size]
+        return roots, has_next
+
+    async def get_by_project_id(
+        self, project_id: int, cursor_request: CursorRequest
+    ) -> CursorPage[Performops]:
+        roots, has_next = await self._paginate_roots(project_id, cursor_request)
+        if not roots:
+            return CursorPage(items=[], has_next=False)
+        return await self._build_tree(project_id, roots, has_next)
+
+    async def get_by_project_id_and_app_name(
+        self, project_id: int, app_deployment_name: str, cursor_request: CursorRequest
+    ) -> CursorPage[Performops]:
+        roots, has_next = await self._paginate_roots(
+            project_id, cursor_request,
+            extra_filters=[PerformOps.app_deployment_name == app_deployment_name],
+        )
+        if not roots:
+            return CursorPage(items=[], has_next=False)
+        return await self._build_tree(project_id, roots, has_next)
 
     async def save(self, performops_result: PerformOpsResult) -> Performops:
         model = self._to_model(performops_result)

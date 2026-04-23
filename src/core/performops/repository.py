@@ -18,6 +18,12 @@ class PerformopsRepository(ABC):
         raise NotImplementedError
 
     @abstractmethod
+    async def get_by_project_id_and_app_name(
+        self, project_id: int, app_deployment_name: str, cursor_request: CursorRequest
+    ) -> CursorPage[Performops]:
+        raise NotImplementedError
+
+    @abstractmethod
     async def save(self, performops_result: PerformOpsResult) -> Performops:
         raise NotImplementedError
 
