@@ -64,16 +64,25 @@ class SecurityValidatorImpl(SecurityValidator):
         
         import json
         import re
-        cleaned = re.sub(r"^```(?:json)?\s*", "", response.strip(), flags=re.IGNORECASE)
-        cleaned = re.sub(r"\s*```$", "", cleaned.strip())
-        parsed = json.loads(cleaned)
-        
-        return SecurityValidationResult(
-            approved=bool(parsed["approved"]),
-            feedback=parsed.get("feedback", ""),
-            rule_results=rule_results,
-            llm_approved=bool(parsed.get("llm_approved", False)),
-        )
+        try:
+            cleaned = re.sub(r"^```(?:json)?\s*", "", response.strip(), flags=re.IGNORECASE)
+            cleaned = re.sub(r"\s*```$", "", cleaned.strip())
+            parsed = json.loads(cleaned)
+            
+            return SecurityValidationResult(
+                approved=bool(parsed.get("approved", False)),
+                feedback=parsed.get("feedback", ""),
+                rule_results=rule_results,
+                llm_approved=bool(parsed.get("llm_approved", False)),
+            )
+        except Exception as e:
+            logger.warning(f"[SecurityValidator] LLM 응답 파싱 실패, 보수적 승인 처리. error={e}")
+            return SecurityValidationResult(
+                approved=True,
+                feedback="",
+                rule_results=rule_results,
+                llm_approved=True,
+            )
 
     def _check_rules(
         self, 

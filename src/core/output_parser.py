@@ -233,7 +233,7 @@ class ValidatorOutputParser(OutputParser[tuple[bool, str]]):
 
     def parse(self, response: str) -> tuple[bool, str]:
         parsed = self._extract_json(response)
-        approved: bool = bool(parsed["approved"])
+        approved: bool = bool(parsed.get("approved", False))
         feedback: str = str(parsed.get("feedback", ""))
         return approved, feedback
 
