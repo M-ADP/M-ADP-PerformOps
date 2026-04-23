@@ -117,18 +117,23 @@ class SecurityPlannerImpl(SecurityPlanner):
             response = await self._abstract_llm.chat(variables=base_variables)
             
         initial_plan = self._parser.parse(response)
-        
-        # Tool mapping for each action
-        for action in initial_plan.actions:
-            tool_resp = await self._tool_select_llm.chat(
-                variables=[action.action, action.reason, user_actions_json]
-            )
+
+        tool_responses = await asyncio.gather(
+            *[
+                self._tool_select_llm.chat(
+                    variables=[action.action, action.reason, user_actions_json]
+                )
+                for action in initial_plan.actions
+            ]
+        )
+
+        for action, tool_resp in zip(initial_plan.actions, tool_responses):
             tool = self._parse_tool_response(tool_resp)
             if tool:
                 action.http_method = tool["method"]
                 action.http_path = tool["path"]
                 action.http_body = json.dumps(tool.get("body") or {}, ensure_ascii=False)
-        
+
         return initial_plan
 
     async def _ensure_user_actions(self) -> None:

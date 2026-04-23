@@ -43,27 +43,55 @@ class OutputParser(ABC, Generic[T]):
         raise NotImplementedError
 
     def _extract_json(self, response: str):
-        # 마크다운 코드 블록 제거
         cleaned = re.sub(r"```(?:json)?\s*", "", response.strip(), flags=re.IGNORECASE)
         cleaned = cleaned.strip()
 
-        # JSON 파싱을 방해하는 제어 문자 제거 (\t \n \r 는 유지)
         cleaned = re.sub(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]", "", cleaned)
 
         try:
             return json.loads(cleaned, strict=False)
         except json.JSONDecodeError:
-            # 응답 전체에서 JSON 객체 블록만 추출해 재시도
-            match = re.search(r"\{[\s\S]*\}", cleaned)
-            if match:
-                try:
-                    return json.loads(match.group(), strict=False)
-                except json.JSONDecodeError:
-                    pass
-            logger.error(
-                f"[OutputParser] JSON parse failed. response={response!r}"
+            pass
+
+        match = re.search(r"\{[\s\S]*\}", cleaned)
+        if match:
+            try:
+                return json.loads(match.group(), strict=False)
+            except json.JSONDecodeError:
+                pass
+
+        repaired = self._repair_json(cleaned)
+        if repaired is not None:
+            return repaired
+
+        logger.error(
+            f"[OutputParser] JSON parse failed. response={response!r}"
+        )
+        raise
+
+    @staticmethod
+    def _repair_json(text: str) -> dict | list | None:
+        try:
+            import re as _re
+            fixed = text
+
+            def _fix_unquoted_value(m):
+                val = m.group(2).strip()
+                if val.startswith('"'):
+                    return m.group(0)
+                if val.endswith('"'):
+                    val = val[:-1]
+                return f'"{m.group(1)}": "{val.rstrip()}"{m.group(3)}'
+
+            fixed = _re.sub(
+                r'"(action|reason|level|summary|severity|selected|approved|feedback|result|trigger_source|action_level|analysis)"\s*:\s*(.*?)([,\}\]])',
+                _fix_unquoted_value,
+                fixed,
             )
-            raise
+            fixed = _re.sub(r',(\s*[}\]])', r'\1', fixed)
+            return json.loads(fixed, strict=False)
+        except (json.JSONDecodeError, Exception):
+            return None
 
 
 class InfrastructureAgentOutputParser(OutputParser[InfrastructureAgentResult]):
