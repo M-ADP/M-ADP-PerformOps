@@ -27,17 +27,18 @@ class SafeModeRepositoryImpl(SafeModeRepository):
             PerformOpsSafeMode.app_deployment_name == app_deployment_name,
         )
         result = await self.session.execute(query)
-        obj = result.scalar_one_or_none()
+        obj = result.scalars().first()
         if obj is not None:
-            await self.session.delete(obj)
+            self.session.delete(obj)
+            await self.session.flush()
 
     async def exists(self, project_id: int, app_deployment_name: str) -> bool:
-        query = select(PerformOpsSafeMode).where(
+        query = select(PerformOpsSafeMode.id).where(
             PerformOpsSafeMode.project_id == project_id,
             PerformOpsSafeMode.app_deployment_name == app_deployment_name,
         ).limit(1)
         result = await self.session.execute(query)
-        return result.scalar_one_or_none() is not None
+        return result.scalars().first() is not None
 
     def _to_domain(self, model: PerformOpsSafeMode) -> SafeMode:
         return SafeMode(
