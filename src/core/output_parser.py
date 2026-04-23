@@ -8,7 +8,10 @@ logger = logging.getLogger(__name__)
 
 from src.core.performops.model import (
     AbstractPlan,
+    ActionLevel,
     ApplicationAgentResult,
+    ConfigSecurityAgentResult,
+    ConfigViolation,
     InfrastructureAgentResult,
     JudgeResult,
     PerformOpsAnalysisResult,
@@ -18,6 +21,12 @@ from src.core.performops.model import (
     PerformOpsSeverity,
     PlanAction,
     PlannerType,
+    RuntimeSecurityAgentResult,
+    SecurityAction,
+    SecurityEvent,
+    SecurityPlan,
+    SecurityRuleCheckResult,
+    SecurityValidationResult,
     TrackingMetric,
     TrafficAgentResult,
     UserAction,
@@ -227,3 +236,71 @@ class ValidatorOutputParser(OutputParser[tuple[bool, str]]):
         approved: bool = bool(parsed["approved"])
         feedback: str = str(parsed.get("feedback", ""))
         return approved, feedback
+
+
+# ── Security 도메인 파서 ─────────────────────────────────────────────────────
+
+class RuntimeSecurityAgentOutputParser(OutputParser[RuntimeSecurityAgentResult]):
+    def parse(self, response: str) -> RuntimeSecurityAgentResult:
+        parsed = self._extract_json(response)
+        events = [
+            SecurityEvent(
+                event_type=e["event_type"],
+                pod_name=e["pod_name"],
+                namespace=e["namespace"],
+                count=int(e["count"]),
+            )
+            for e in parsed.get("events", [])
+        ]
+        return RuntimeSecurityAgentResult(
+            events=events,
+            evidence_count=int(parsed.get("evidence_count", 0)),
+            threat_detected=bool(parsed.get("threat_detected", False)),
+            analysis=str(parsed["analysis"]),
+        )
+
+
+class ConfigSecurityAgentOutputParser(OutputParser[ConfigSecurityAgentResult]):
+    def parse(self, response: str) -> ConfigSecurityAgentResult:
+        parsed = self._extract_json(response)
+        violations = [
+            ConfigViolation(
+                pod_name=v["pod_name"],
+                violation_type=v["violation_type"],
+                severity=v["severity"],
+            )
+            for v in parsed.get("violations", [])
+        ]
+        return ConfigSecurityAgentResult(
+            violations=violations,
+            analysis=str(parsed["analysis"]),
+        )
+
+
+class SecuritySynthesisOutputParser(OutputParser[tuple[str, str, str]]):
+    """(result, trigger_source, action_level) 반환"""
+
+    def parse(self, response: str) -> tuple[str, str, str]:
+        parsed = self._extract_json(response)
+        return (
+            str(parsed["result"]),
+            str(parsed["trigger_source"]),
+            str(parsed["action_level"]),
+        )
+
+
+class SecurityPlanOutputParser(OutputParser[SecurityPlan]):
+    def parse(self, response: str) -> SecurityPlan:
+        parsed = self._extract_json(response)
+        actions = [
+            SecurityAction(
+                action=a["action"],
+                reason=a["reason"],
+                level=ActionLevel(a["level"]),
+                http_method=a.get("http_method") or None,
+                http_path=a.get("http_path") or None,
+                http_body=a.get("http_body") or None,
+            )
+            for a in parsed.get("actions", [])
+        ]
+        return SecurityPlan(actions=actions)

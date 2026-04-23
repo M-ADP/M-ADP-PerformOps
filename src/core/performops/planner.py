@@ -1,7 +1,12 @@
 from abc import ABC, abstractmethod
 from typing import Optional
 
-from src.core.performops.model import PerformOpsAnalysisResult, PerformOpsPlan
+from src.core.performops.model import (
+    PerformOpsAnalysisResult,
+    PerformOpsPlan,
+    SecurityAnalysisResult,
+    SecurityPlan,
+)
 
 
 class PerformOpsPlanner(ABC):
@@ -19,4 +24,14 @@ class PerformOpsPlanner(ABC):
             feedback: Validator가 거절한 경우 제공하는 개선 요구사항.
                       None이면 최초 계획, 값이 있으면 Self-Refinement 재시도.
         """
+        raise NotImplementedError
+
+
+class SecurityPlanner(ABC):
+    @abstractmethod
+    async def plan(
+        self,
+        security_analysis_result: SecurityAnalysisResult,
+        feedback: Optional[str] = None,
+    ) -> SecurityPlan:
         raise NotImplementedError

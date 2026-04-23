@@ -1,18 +1,23 @@
 import asyncio
 import logging
-from typing import Optional, Callable, Awaitable
+from typing import Optional, Callable, Awaitable, List
 
-from src.core.performops.analysis import PerformOpsAnalysis
+from src.core.performops.analysis import PerformOpsAnalysis, SecurityAnalysis
 from src.core.performops.judge import PerformOpsJudge
 from src.core.performops.model import (
     PerformOpsPlan,
     PerformOpsResult,
     PlannerType,
     ValidationResult,
+    SecurityAnalysisResult,
+    SecurityPlan,
+    ActionLevel,
+    SecurityAction,
+    SecurityValidationResult,
 )
-from src.core.performops.planner import PerformOpsPlanner
+from src.core.performops.planner import PerformOpsPlanner, SecurityPlanner
 from src.core.performops.summarizer import PerformOpsSummarizer
-from src.core.performops.validator import PerformOpsValidator
+from src.core.performops.validator import PerformOpsValidator, SecurityValidator
 
 logger = logging.getLogger(__name__)
 
@@ -29,6 +34,9 @@ class PerformOpsCore:
         judge: PerformOpsJudge,
         summarizer: PerformOpsSummarizer,
         validator: Optional[PerformOpsValidator] = None,
+        security_analysis: Optional[SecurityAnalysis] = None,
+        security_planner: Optional[SecurityPlanner] = None,
+        security_validator: Optional[SecurityValidator] = None,
     ):
         self._analysis = analysis
         self._reactive_planner = reactive_planner
@@ -36,6 +44,9 @@ class PerformOpsCore:
         self._judge = judge
         self._summarizer = summarizer
         self._validator = validator
+        self._security_analysis = security_analysis
+        self._security_planner = security_planner
+        self._security_validator = security_validator
 
     async def start(
         self,
@@ -45,6 +56,45 @@ class PerformOpsCore:
         on_progress: Optional[Callable[[str], Awaitable[None]]] = None,
     ) -> PerformOpsResult:
         if on_progress: await on_progress("데이터 수집 및 에이전트 분석 시작...")
+
+        # Resource 도메인과 Security 도메인을 병렬로 실행
+        resource_task = self._run_resource_domain(
+            project_id=project_id,
+            app_deployment_name=app_deployment_name,
+            on_progress=on_progress
+        )
+        
+        security_task = self._run_security_domain(
+            project_id=project_id,
+            app_deployment_name=app_deployment_name,
+            on_progress=on_progress
+        )
+
+        (resource_analysis, resource_plan, summary), security_data = await asyncio.gather(
+            resource_task, security_task
+        )
+
+        security_analysis, security_plan, executed_actions, pending_actions = security_data
+
+        return PerformOpsResult(
+            project_id=project_id,
+            app_deployment_name=app_deployment_name,
+            analysis_result=resource_analysis,
+            plan=resource_plan,
+            summary=summary,
+            parent_id=parent_id,
+            security_analysis_result=security_analysis,
+            security_plan=security_plan,
+            security_executed_actions=executed_actions,
+            security_pending_actions=pending_actions,
+        )
+
+    async def _run_resource_domain(
+        self,
+        project_id: int,
+        app_deployment_name: str,
+        on_progress: Optional[Callable[[str], Awaitable[None]]] = None,
+    ):
         # 원인 분석 (데이터 기반 — refinement 대상 아님)
         analysis_result = await self._analysis.analyze(
             project_id=project_id,
@@ -69,15 +119,88 @@ class PerformOpsCore:
             analysis_result=analysis_result,
             plan=plan,
         )
+        return analysis_result, plan, summary
 
-        return PerformOpsResult(
-            project_id=project_id,
-            app_deployment_name=app_deployment_name,
-            analysis_result=analysis_result,
-            plan=plan,
-            summary=summary,
-            parent_id=parent_id,
-        )
+    async def _run_security_domain(
+        self,
+        project_id: int,
+        app_deployment_name: str,
+        on_progress: Optional[Callable[[str], Awaitable[None]]] = None,
+    ) -> tuple[Optional[SecurityAnalysisResult], Optional[SecurityPlan], List[SecurityAction], List[SecurityAction]]:
+        if not self._security_analysis or not self._security_planner:
+            return None, None, [], []
+
+        if on_progress: await on_progress("보안 위협 분석 중...")
+        security_analysis = await self._security_analysis.analyze(project_id, app_deployment_name)
+
+        if on_progress: await on_progress("보안 대응 플랜 수립 중...")
+        security_plan, _ = await self._refine_security_plan(security_analysis)
+
+        # Action Level에 따른 실행
+        executed, pending = self._execute_by_level(security_analysis, security_plan)
+        
+        return security_analysis, security_plan, executed, pending
+
+    def _execute_by_level(
+        self, 
+        analysis: SecurityAnalysisResult, 
+        plan: SecurityPlan
+    ) -> tuple[List[SecurityAction], List[SecurityAction]]:
+        executed = []
+        pending = []
+
+        for action in plan.actions:
+            should_execute = False
+            if action.level == ActionLevel.AUTO:
+                should_execute = True
+            elif action.level == ActionLevel.ESCALATE:
+                # Evidence가 일정 수준 이상(N)이면 자동 실행
+                if analysis.evidence_count >= 3:
+                    should_execute = True
+                else:
+                    should_execute = False
+            elif action.level == ActionLevel.APPROVE:
+                should_execute = False
+
+            if should_execute:
+                # TODO: 실제 API 호출 로직 (Requester 사용)
+                logger.info(f"[Security] AUTO-EXECUTED: {action.action}")
+                executed.append(action)
+            else:
+                logger.info(f"[Security] PENDING (Needs Approval): {action.action}")
+                pending.append(action)
+
+        return executed, pending
+
+    async def _refine_security_plan(
+        self,
+        analysis_result: SecurityAnalysisResult,
+    ) -> tuple[SecurityPlan, Optional[SecurityValidationResult]]:
+        feedback: Optional[str] = None
+        last_validation: Optional[SecurityValidationResult] = None
+        plan: Optional[SecurityPlan] = None
+
+        for iteration in range(1, MAX_REFINEMENT_ITERATIONS + 1):
+            plan = await self._security_planner.plan(
+                security_analysis_result=analysis_result,
+                feedback=feedback,
+            )
+
+            if not self._security_validator:
+                return plan, None
+
+            validation_result = await self._security_validator.validate(
+                analysis_result=analysis_result,
+                plan=plan,
+            )
+            last_validation = validation_result
+
+            if validation_result.approved:
+                return plan, validation_result
+            
+            feedback = validation_result.feedback
+
+        return plan, last_validation
 
     async def _refine_plan(
         self,

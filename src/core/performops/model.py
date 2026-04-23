@@ -5,6 +5,10 @@ from datetime import datetime
 from enum import Enum
 from typing import List, Optional
 
+# ── Security 도메인 상수 ─────────────────────────────────────────────────────
+RUNTIME_EVIDENCE_N = 3   # 동일 배포, T초 내 N회 이상 → ESCALATE 자동 실행
+RUNTIME_EVIDENCE_T = 60  # 초
+
 
 @dataclass
 class PerformOpsAction:
@@ -119,6 +123,85 @@ class PerformOpsSeverity(str, Enum):
     LOW = "low"
     MEDIUM = "medium"
     HIGH = "high"
+    CRITICAL = "critical"
+
+
+# ── Security 도메인 모델 ─────────────────────────────────────────────────────
+
+class ActionLevel(str, Enum):
+    AUTO     = "auto"     # Level 1: 즉시 자동 실행 (low blast radius)
+    ESCALATE = "escalate" # Level 2: evidence_count >= N 이면 자동
+    APPROVE  = "approve"  # Level 3: 반드시 사람 승인
+
+
+@dataclass
+class SecurityEvent:
+    event_type: str   # "crash_loop" | "oom_kill" | "exec_in_container" 등
+    pod_name: str
+    namespace: str
+    count: int
+
+
+@dataclass
+class ConfigViolation:
+    pod_name: str
+    violation_type: str  # "privileged" | "run_as_root" | "no_resource_limit" 등
+    severity: str        # "critical" | "high" | "medium"
+
+
+@dataclass
+class RuntimeSecurityAgentResult:
+    events: List[SecurityEvent]
+    evidence_count: int
+    threat_detected: bool
+    analysis: str
+
+
+@dataclass
+class ConfigSecurityAgentResult:
+    violations: List[ConfigViolation]
+    analysis: str
+
+
+@dataclass
+class SecurityAnalysisResult:
+    result: str
+    trigger_source: str  # "runtime" | "config" | "image"
+    evidence_count: int  # RuntimeAgent 원시 값 그대로 전달
+    action_level: ActionLevel
+    runtime: RuntimeSecurityAgentResult
+    config: ConfigSecurityAgentResult
+
+
+@dataclass
+class SecurityAction:
+    action: str
+    reason: str
+    level: ActionLevel
+    http_method: Optional[str] = None
+    http_path: Optional[str] = None
+    http_body: Optional[str] = None
+
+
+@dataclass
+class SecurityPlan:
+    actions: List[SecurityAction]
+
+
+@dataclass
+class SecurityRuleCheckResult:
+    name: str
+    passed: bool
+    score: float
+    detail: str
+
+
+@dataclass
+class SecurityValidationResult:
+    approved: bool
+    feedback: str
+    rule_results: List[SecurityRuleCheckResult]
+    llm_approved: Optional[bool] = None
 
 
 class PlannerType(str, Enum):
@@ -168,6 +251,10 @@ class PerformOpsResult:
     plan: PerformOpsPlan
     summary: PerformOpsSummary
     parent_id: int | None = None
+    security_analysis_result: Optional[SecurityAnalysisResult] = None
+    security_plan: Optional[SecurityPlan] = None
+    security_executed_actions: List[SecurityAction] = field(default_factory=list)
+    security_pending_actions: List[SecurityAction] = field(default_factory=list)
 
     @property
     def summary_text(self) -> str:

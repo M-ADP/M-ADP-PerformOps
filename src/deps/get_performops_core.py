@@ -1,14 +1,15 @@
 from fastapi import Header
 
 from src.core.performops.agents import ApplicationAgent, InfrastructureAgent, TrafficAgent
-from src.core.performops.analysis import PerformOpsAnalysis
+from src.core.performops.analysis import PerformOpsAnalysis, SecurityAnalysis
 from src.core.performops.core import PerformOpsCore
 from src.core.performops.judge import PerformOpsJudge
-from src.core.performops.planner import PerformOpsPlanner
+from src.core.performops.planner import PerformOpsPlanner, SecurityPlanner
 from src.core.performops.summarizer import PerformOpsSummarizer
-from src.core.performops.validator import PerformOpsValidator
+from src.core.performops.validator import PerformOpsValidator, SecurityValidator
 from src.infra.client.http_requester import HttpRequester
 from src.infra.client.monitoring_metrics_analyzer import MonitoringMetricsAnalyzer
+from src.infra.client.resource_manager_security_analyzer import ResourceManagerSecurityAnalyzer
 from src.infra.client.resource_manager_workload_state_analyzer import (
     ResourceManagerWorkLoadStateAnalyzer,
 )
@@ -20,6 +21,11 @@ from src.infra.performops_planner import ReactivePlanner, ProactivePlanner
 from src.infra.performops_summarizer import PerformOpsSummarizerImpl
 from src.infra.performops_traffic_agent import TrafficAgentImpl
 from src.infra.performops_validator import PerformOpsValidatorImpl
+from src.infra.performops_runtime_agent import RuntimeSecurityAgentImpl
+from src.infra.performops_config_agent import ConfigSecurityAgentImpl
+from src.infra.performops_security_analysis import SecurityAnalysisImpl
+from src.infra.performops_security_planner import SecurityPlannerImpl
+from src.infra.performops_security_validator import SecurityValidatorImpl
 
 
 async def get_performops_core(x_user_id: int = Header(...)) -> PerformOpsCore:
@@ -29,6 +35,10 @@ async def get_performops_core(x_user_id: int = Header(...)) -> PerformOpsCore:
     judge = await get_performops_judge()
     summarizer = await get_performops_summarizer()
     validator = await get_performops_validator()
+    
+    security_analysis = await get_security_analysis()
+    security_planner = await get_security_planner()
+    security_validator = await get_security_validator()
 
     return PerformOpsCore(
         analysis=analysis,
@@ -37,6 +47,9 @@ async def get_performops_core(x_user_id: int = Header(...)) -> PerformOpsCore:
         judge=judge,
         summarizer=summarizer,
         validator=validator,
+        security_analysis=security_analysis,
+        security_planner=security_planner,
+        security_validator=security_validator,
     )
 
 
@@ -59,6 +72,24 @@ async def get_performops_analysis(x_user_id: int = Header(...)) -> PerformOpsAna
             metrics_analyzer=metrics_analyzer,
         ),
     )
+
+
+async def get_security_analysis() -> SecurityAnalysis:
+    requester = HttpRequester()
+    security_analyzer = ResourceManagerSecurityAnalyzer(requester=requester)
+    
+    return SecurityAnalysisImpl(
+        runtime_agent=RuntimeSecurityAgentImpl(security_analyzer=security_analyzer),
+        config_agent=ConfigSecurityAgentImpl(security_analyzer=security_analyzer),
+    )
+
+
+async def get_security_planner() -> SecurityPlanner:
+    return SecurityPlannerImpl()
+
+
+async def get_security_validator() -> SecurityValidator:
+    return SecurityValidatorImpl()
 
 
 async def get_infrastructure_agent(x_user_id: int = Header(...)) -> InfrastructureAgent:
