@@ -1,5 +1,5 @@
 import logging
-import re
+import string
 from abc import ABC, abstractmethod
 from typing import Any, List, Optional
 
@@ -17,8 +17,17 @@ class LLM(ABC):
         self.temperature = temperature
         self.max_tokens = max_tokens
 
+    @staticmethod
+    def _extract_variable_names(template: str) -> List[str]:
+        formatter = string.Formatter()
+        return [
+            field_name
+            for _, field_name, _, _ in formatter.parse(template)
+            if field_name is not None
+        ]
+
     def _inject(self, query: str, variables: List) -> str:
-        names = re.findall(r"\{([^{}]+)\}", query)
+        names = self._extract_variable_names(query)
         return query.format(**dict(zip(names, variables)))
 
     async def chat(
