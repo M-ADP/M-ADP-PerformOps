@@ -1,4 +1,5 @@
 from src.common.config.resource_manager import ResourceManagerConfig
+from src.common.naming import strip_app_prefix
 from src.core.requester import Requester
 from src.core.performops.model import RUNTIME_EVIDENCE_T
 
@@ -15,8 +16,9 @@ class ResourceManagerSecurityAnalyzer:
         app_deployment_name: str,
         since_seconds: int = RUNTIME_EVIDENCE_T,
     ):
+        name = strip_app_prefix(app_deployment_name)
         return await self._requester.get(
-            url=f"{self._base_url}/apps/{project_id}/{app_deployment_name}/security/events",
+            url=f"{self._base_url}/apps/{project_id}/{name}/security/events",
             params={"since_seconds": since_seconds},
         )
 
@@ -25,8 +27,9 @@ class ResourceManagerSecurityAnalyzer:
         project_id: int,
         app_deployment_name: str,
     ):
+        name = strip_app_prefix(app_deployment_name)
         return await self._requester.get(
-            url=f"{self._base_url}/apps/{project_id}/{app_deployment_name}/security/config",
+            url=f"{self._base_url}/apps/{project_id}/{name}/security/config",
         )
 
     async def get_security_vulnerabilities(
@@ -34,6 +37,7 @@ class ResourceManagerSecurityAnalyzer:
         project_id: int,
         app_deployment_name: str,
     ):
+        name = strip_app_prefix(app_deployment_name)
         return await self._requester.get(
-            url=f"{self._base_url}/apps/{project_id}/{app_deployment_name}/security/vulnerabilities",
+            url=f"{self._base_url}/apps/{project_id}/{name}/security/vulnerabilities",
         )
