@@ -22,6 +22,11 @@ class PerformOps(Base):
     cause: Mapped[str] = mapped_column(Text)
     severity: Mapped[str] = mapped_column(String(50), nullable=False)
 
+    # 보안 관련 필드
+    security_cause: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    security_trigger: Mapped[Optional[str]] = mapped_column(String(50), nullable=True)
+    security_action_level: Mapped[Optional[str]] = mapped_column(String(50), nullable=True)
+
     created_at: Mapped[datetime] = mapped_column(
         DateTime, default=datetime.utcnow, nullable=False
     )
@@ -45,6 +50,7 @@ class PerformOpsAction(Base):
 
     action: Mapped[str] = mapped_column(Text)
     state: Mapped[str] = mapped_column(String(50), nullable=False)
+    level: Mapped[Optional[str]] = mapped_column(String(50), nullable=True) # auto, escalate, approve
 
     # 실행에 필요한 Resource Manager API 정보
     http_method: Mapped[Optional[str]] = mapped_column(String(10), nullable=True)

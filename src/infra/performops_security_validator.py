@@ -27,11 +27,11 @@ Check for semantic consistency and safety.
 
 중요: 아래 JSON 형식만 반환하세요. 반드시 한국어로 작성하세요.
 
-{{
+{{{{
   "approved": true/false,
   "feedback": "개선 요구사항 (거절 시)",
   "llm_approved": true/false
-}}"""
+}}}}"""
 
 class SecurityValidatorImpl(SecurityValidator):
     def __init__(self, llm: LLM = None):

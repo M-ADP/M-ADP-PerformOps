@@ -45,10 +45,10 @@ Evaluate the consistency between the analysis result and the action plan below.
 중요: 아래 JSON 형식만 반환하세요. 설명이나 추가 텍스트 없이 반드시 한국어로 작성하세요.
 approved가 false인 경우, 부족한 점과 수정된 플랜에 반드시 포함해야 할 내용을 구체적으로 작성하세요.
 
-{{
+{{{{
   "approved": true,
   "feedback": "승인 시 빈 문자열, 반려 시 구체적인 개선 요구사항"
-}}"""
+}}}}"""
 
 
 def _format_plan_for_judge(plan: PerformOpsPlan) -> str:

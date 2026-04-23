@@ -129,6 +129,7 @@ class PerformopsRepositoryImpl(PerformopsRepository):
         )
 
     def _to_model(self, performops_result: PerformOpsResult) -> PerformOps:
+        # 1. 리소스 조치 액션들
         actions = [
             PerformOpsActionORM(
                 id=IdGenerator.generate_sonyflake_id(),
@@ -140,6 +141,29 @@ class PerformopsRepositoryImpl(PerformopsRepository):
             )
             for plan_action in performops_result.plan.actions
         ]
+
+        # 2. 보안 조치 액션들 추가
+        if performops_result.security_plan:
+            for security_action in performops_result.security_plan.actions:
+                # 이미 실행된 액션인지 확인
+                is_executed = any(
+                    ea.action == security_action.action 
+                    for ea in performops_result.security_executed_actions
+                )
+                state = ActionState.EXECUTED if is_executed else ActionState.PENDING
+
+                actions.append(
+                    PerformOpsActionORM(
+                        id=IdGenerator.generate_sonyflake_id(),
+                        action=security_action.action,
+                        state=state.value,
+                        level=security_action.level.value if security_action.level else None,
+                        http_method=security_action.http_method or None,
+                        http_path=security_action.http_path or None,
+                        http_body=security_action.http_body or None,
+                    )
+                )
+
         return PerformOps(
             id=IdGenerator.generate_sonyflake_id(),
             project_id=performops_result.project_id,
@@ -149,5 +173,9 @@ class PerformopsRepositoryImpl(PerformopsRepository):
             severity=performops_result.severity,
             influence=performops_result.analysis_result.resource.traffic.basis,
             cause=performops_result.analysis_result.result,
+            # 보안 필드 저장
+            security_cause=performops_result.security_analysis_result.result if performops_result.security_analysis_result else None,
+            security_trigger=performops_result.security_analysis_result.trigger_source if performops_result.security_analysis_result else None,
+            security_action_level=performops_result.security_analysis_result.action_level.value if performops_result.security_analysis_result else None,
             actions=actions,
         )
