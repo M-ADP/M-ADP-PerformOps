@@ -95,6 +95,12 @@ class PerformopsRepositoryImpl(PerformopsRepository):
             if action_id in rows
         ]
 
+    async def get_by_id(self, performops_id: int) -> Performops:
+        query = select(PerformOps).where(PerformOps.id == performops_id)
+        result = await self.session.execute(query)
+        orm = result.scalar_one()
+        return self._to_domain(orm)
+
     async def update_action_state(self, action_id: int, state: ActionState) -> None:
         query = select(PerformOpsActionORM).where(PerformOpsActionORM.id == action_id)
         result = await self.session.execute(query)

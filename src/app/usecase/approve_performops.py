@@ -157,13 +157,5 @@ class ApprovePerformopsUseCase(BaseUseCase):
         return path
 
     async def _get_performops(self, performops_id: int) -> Performops:
-        from sqlalchemy import select
-        from src.infra.db.performops.model import PerformOps as PerformOpsORM
-        from src.infra.db.uow import SqlAlchemyUnitOfWork
-
-        uow: SqlAlchemyUnitOfWork = self.uow  # type: ignore
-        result = await uow.session.execute(
-            select(PerformOpsORM).where(PerformOpsORM.id == performops_id)
-        )
-        orm = result.scalar_one()
-        return self.uow.performops._to_domain(orm)  # type: ignore
+        await self.uow.commit()
+        return await self.uow.performops.get_by_id(performops_id)

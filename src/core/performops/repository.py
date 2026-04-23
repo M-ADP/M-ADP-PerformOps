@@ -27,5 +27,9 @@ class PerformopsRepository(ABC):
         raise NotImplementedError
 
     @abstractmethod
+    async def get_by_id(self, performops_id: int) -> Performops:
+        raise NotImplementedError
+
+    @abstractmethod
     async def update_action_state(self, action_id: int, state: ActionState) -> None:
         raise NotImplementedError
