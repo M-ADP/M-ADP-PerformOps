@@ -134,7 +134,11 @@ class PerformOpsCore:
         security_analysis = await self._security_analysis.analyze(project_id, app_deployment_name)
 
         if on_progress: await on_progress("보안 대응 플랜 수립 중...")
-        security_plan, _ = await self._refine_security_plan(security_analysis)
+        security_plan, _ = await self._refine_security_plan(
+            project_id=project_id,
+            app_deployment_name=app_deployment_name,
+            analysis_result=security_analysis
+        )
 
         # Action Level에 따른 실행
         executed, pending = self._execute_by_level(security_analysis, security_plan)
@@ -174,6 +178,8 @@ class PerformOpsCore:
 
     async def _refine_security_plan(
         self,
+        project_id: int,
+        app_deployment_name: str,
         analysis_result: SecurityAnalysisResult,
     ) -> tuple[SecurityPlan, Optional[SecurityValidationResult]]:
         feedback: Optional[str] = None
@@ -182,6 +188,8 @@ class PerformOpsCore:
 
         for iteration in range(1, MAX_REFINEMENT_ITERATIONS + 1):
             plan = await self._security_planner.plan(
+                project_id=project_id,
+                app_deployment_name=app_deployment_name,
                 security_analysis_result=analysis_result,
                 feedback=feedback,
             )

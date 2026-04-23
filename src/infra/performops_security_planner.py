@@ -93,6 +93,8 @@ class SecurityPlannerImpl(SecurityPlanner):
 
     async def plan(
         self,
+        project_id: int,
+        app_deployment_name: str,
         security_analysis_result: SecurityAnalysisResult,
         feedback: Optional[str] = None,
     ) -> SecurityPlan:
@@ -100,6 +102,8 @@ class SecurityPlannerImpl(SecurityPlanner):
         user_actions_json = self._build_user_actions_json()
         
         base_variables = [
+            app_deployment_name,
+            project_id,
             security_analysis_result.result,
             security_analysis_result.runtime.analysis,
             security_analysis_result.config.analysis,

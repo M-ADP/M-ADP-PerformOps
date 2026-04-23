@@ -31,6 +31,8 @@ class SecurityPlanner(ABC):
     @abstractmethod
     async def plan(
         self,
+        project_id: int,
+        app_deployment_name: str,
         security_analysis_result: SecurityAnalysisResult,
         feedback: Optional[str] = None,
     ) -> SecurityPlan:
