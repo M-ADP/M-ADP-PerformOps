@@ -1,3 +1,4 @@
+from src.common.config.resource_manager import ResourceManagerConfig
 from src.core.performops.agents import ApplicationAgent, InfrastructureAgent, TrafficAgent
 from src.core.performops.analysis import PerformOpsAnalysis, SecurityAnalysis
 from src.core.performops.core import PerformOpsCore
@@ -67,6 +68,8 @@ async def _build_performops_core() -> PerformOpsCore:
         ),
         security_planner=SecurityPlannerImpl(),
         security_validator=SecurityValidatorImpl(),
+        requester=requester,
+        resource_manager_base_url=ResourceManagerConfig.URL,
     )
 
 

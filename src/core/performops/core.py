@@ -1,4 +1,5 @@
 import asyncio
+import json
 import logging
 from typing import Optional, Callable, Awaitable, List
 
@@ -14,10 +15,12 @@ from src.core.performops.model import (
     ActionLevel,
     SecurityAction,
     SecurityValidationResult,
+    RUNTIME_EVIDENCE_N,
 )
 from src.core.performops.planner import PerformOpsPlanner, SecurityPlanner
 from src.core.performops.summarizer import PerformOpsSummarizer
 from src.core.performops.validator import PerformOpsValidator, SecurityValidator
+from src.core.requester import Requester
 
 logger = logging.getLogger(__name__)
 
@@ -37,6 +40,8 @@ class PerformOpsCore:
         security_analysis: Optional[SecurityAnalysis] = None,
         security_planner: Optional[SecurityPlanner] = None,
         security_validator: Optional[SecurityValidator] = None,
+        requester: Optional[Requester] = None,
+        resource_manager_base_url: str = "",
     ):
         self._analysis = analysis
         self._reactive_planner = reactive_planner
@@ -47,6 +52,8 @@ class PerformOpsCore:
         self._security_analysis = security_analysis
         self._security_planner = security_planner
         self._security_validator = security_validator
+        self._requester = requester
+        self._resource_manager_base_url = resource_manager_base_url
 
     async def start(
         self,
@@ -143,35 +150,101 @@ class PerformOpsCore:
             analysis_result=security_analysis
         )
 
-        # 안전 모드 여부에 따른 실행 결정
-        executed, pending = self._execute_by_safety(is_safe_mode, security_plan)
-        
+        executed, pending = await self._execute_by_safety(
+            is_safe_mode=is_safe_mode,
+            plan=security_plan,
+            project_id=project_id,
+            app_deployment_name=app_deployment_name,
+            evidence_count=security_analysis.evidence_count,
+        )
+
         return security_analysis, security_plan, executed, pending
 
-    def _execute_by_safety(
-        self, 
+    async def _execute_by_safety(
+        self,
         is_safe_mode: bool,
-        plan: SecurityPlan
+        plan: SecurityPlan,
+        project_id: int,
+        app_deployment_name: str,
+        evidence_count: int,
     ) -> tuple[List[SecurityAction], List[SecurityAction]]:
-        executed = []
-        pending = []
-
         if is_safe_mode:
-            # 안전 모드이면 모든 액션을 pending으로 (수동 승인 필요)
             logger.info("[Security] Safe Mode is ON. All actions are PENDING.")
             return [], plan.actions
 
+        executed, pending = [], []
         for action in plan.actions:
-            # 안전 모드가 꺼져 있으면 API 정보가 있는 모든 액션 실행
-            if action.http_method and action.http_path:
-                # TODO: 실제 API 호출 로직 (Requester 사용)
-                logger.info(f"[Security] Safe Mode is OFF. AUTO-EXECUTED: {action.action}")
-                executed.append(action)
-            else:
-                logger.info(f"[Security] PENDING (No API info available): {action.action}")
-                pending.append(action)
+            if self._should_auto_execute(action, evidence_count):
+                success = await self._call_action_api(action, project_id, app_deployment_name)
+                if success:
+                    logger.info(f"[Security] AUTO-EXECUTED: {action.action}")
+                    executed.append(action)
+                    continue
+            logger.info(f"[Security] PENDING (level={action.level}): {action.action}")
+            pending.append(action)
 
         return executed, pending
+
+    @staticmethod
+    def _should_auto_execute(action: SecurityAction, evidence_count: int) -> bool:
+        if action.level == ActionLevel.AUTO:
+            return True
+        if action.level == ActionLevel.ESCALATE:
+            return evidence_count >= RUNTIME_EVIDENCE_N
+        return False  # APPROVE → 항상 수동 승인
+
+    async def _call_action_api(
+        self, action: SecurityAction, project_id: int, app_deployment_name: str
+    ) -> bool:
+        if not self._requester or not self._resource_manager_base_url:
+            logger.warning(f"[Security] Requester 미설정 — 자동 실행 불가: {action.action}")
+            return False
+        if not action.http_method or not action.http_path:
+            logger.warning(f"[Security] API 정보 없음 — 자동 실행 불가: {action.action}")
+            return False
+
+        path = self._substitute_path(action.http_path, project_id, app_deployment_name)
+        if not path:
+            return False
+
+        url = self._resource_manager_base_url.rstrip("/") + path
+        body = json.loads(action.http_body) if action.http_body else None
+        method = action.http_method.upper()
+
+        try:
+            if method == "PATCH":
+                await self._requester.patch(url=url, body=body)
+            elif method == "POST":
+                await self._requester.post(url=url, body=body)
+            elif method == "PUT":
+                await self._requester.put(url=url, body=body)
+            elif method == "DELETE":
+                await self._requester.delete(url=url)
+            else:
+                logger.warning(f"[Security] 지원하지 않는 HTTP 메서드: {method}")
+                return False
+            logger.info(f"[Security] {method} {url} 성공")
+            return True
+        except Exception as e:
+            logger.error(f"[Security] API 호출 실패: {action.action}. error={e}")
+            return False
+
+    @staticmethod
+    def _substitute_path(path: str, project_id: int, app_deployment_name: str) -> str:
+        short_name = app_deployment_name.removeprefix("app-")
+        replacements = {
+            "{project-id}": str(project_id),
+            "{project_id}": str(project_id),
+            "{name}": short_name,
+            "{app_deployment_name}": short_name,
+            "{app-name}": short_name,
+        }
+        for placeholder, value in replacements.items():
+            path = path.replace(placeholder, value)
+        if "{" in path:
+            logger.warning(f"[Security] path 변수 치환 실패: {path}")
+            return ""
+        return path
 
     async def _refine_security_plan(
         self,
