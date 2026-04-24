@@ -25,29 +25,48 @@ from src.infra.performops_security_analysis import SecurityAnalysisImpl
 from src.infra.performops_security_planner import SecurityPlannerImpl
 from src.infra.performops_security_validator import SecurityValidatorImpl
 
+_performops_core: PerformOpsCore | None = None
+
 
 async def get_performops_core() -> PerformOpsCore:
-    analysis = await get_performops_analysis()
-    reactive_planner = await get_reactive_planner()
-    proactive_planner = await get_proactive_planner()
-    judge = await get_performops_judge()
-    summarizer = await get_performops_summarizer()
-    validator = await get_performops_validator()
-    
-    security_analysis = await get_security_analysis()
-    security_planner = await get_security_planner()
-    security_validator = await get_security_validator()
+    global _performops_core
+    if _performops_core is None:
+        _performops_core = await _build_performops_core()
+    return _performops_core
+
+
+async def _build_performops_core() -> PerformOpsCore:
+    requester = HttpRequester()
+    workload_state_analyzer = ResourceManagerWorkLoadStateAnalyzer(requester=requester)
+    metrics_analyzer = MonitoringMetricsAnalyzer(
+        requester=requester, workload_state_analyzer=workload_state_analyzer
+    )
+    security_analyzer = ResourceManagerSecurityAnalyzer(requester=requester)
 
     return PerformOpsCore(
-        analysis=analysis,
-        reactive_planner=reactive_planner,
-        proactive_planner=proactive_planner,
-        judge=judge,
-        summarizer=summarizer,
-        validator=validator,
-        security_analysis=security_analysis,
-        security_planner=security_planner,
-        security_validator=security_validator,
+        analysis=PerformOpsAnalysisImpl(
+            infrastructure_agent=InfrastructureAgentImpl(
+                metrics_analyzer=metrics_analyzer,
+                workload_state_analyzer=workload_state_analyzer,
+            ),
+            application_agent=ApplicationAgentImpl(
+                workload_state_analyzer=workload_state_analyzer,
+            ),
+            traffic_agent=TrafficAgentImpl(
+                metrics_analyzer=metrics_analyzer,
+            ),
+        ),
+        reactive_planner=ReactivePlanner(),
+        proactive_planner=ProactivePlanner(),
+        judge=PerformOpsJudgeImpl(),
+        summarizer=PerformOpsSummarizerImpl(),
+        validator=PerformOpsValidatorImpl(),
+        security_analysis=SecurityAnalysisImpl(
+            runtime_agent=RuntimeSecurityAgentImpl(security_analyzer=security_analyzer),
+            config_agent=ConfigSecurityAgentImpl(security_analyzer=security_analyzer),
+        ),
+        security_planner=SecurityPlannerImpl(),
+        security_validator=SecurityValidatorImpl(),
     )
 
 
@@ -75,7 +94,7 @@ async def get_performops_analysis() -> PerformOpsAnalysis:
 async def get_security_analysis() -> SecurityAnalysis:
     requester = HttpRequester()
     security_analyzer = ResourceManagerSecurityAnalyzer(requester=requester)
-    
+
     return SecurityAnalysisImpl(
         runtime_agent=RuntimeSecurityAgentImpl(security_analyzer=security_analyzer),
         config_agent=ConfigSecurityAgentImpl(security_analyzer=security_analyzer),

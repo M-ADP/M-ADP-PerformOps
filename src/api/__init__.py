@@ -14,6 +14,7 @@ from src.common.exceptions import AlreadyExistsError, NotFoundError
 from src.common.sse import sse_manager
 from src.core.user_action_store import UserActionStore
 from src.infra.client.apidog_client import ApidogClient
+from src.infra.client.http_requester import close_session
 
 logger = logging.getLogger(__name__)
 
@@ -28,6 +29,7 @@ async def lifespan(app: FastAPI):
     except Exception as e:
         logger.warning(f"[startup] apidog user action 로드 실패: {e}")
     yield
+    await close_session()
 
 def register_routers(app: FastAPI) -> None:
     # 1. SSE 엔드포인트를 최우선으로 등록 (직접 정의)
