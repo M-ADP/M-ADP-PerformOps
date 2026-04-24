@@ -16,6 +16,7 @@ class PerformOpsAction:
     state: str
     performops_id: int | None = None
     id: int | None = None
+    level: str | None = None
     http_method: str | None = None
     http_path: str | None = None
     http_body: str | None = None
@@ -32,6 +33,9 @@ class Performops:
     severity: str
     id: int | None = None
     parent_id: int | None = None
+    security_cause: str | None = None
+    security_trigger: str | None = None
+    security_action_level: str | None = None
     created_at: datetime = field(default_factory=datetime.utcnow)
     actions: List[PerformOpsAction] = field(default_factory=list)
     children: List[Performops] = field(default_factory=list)

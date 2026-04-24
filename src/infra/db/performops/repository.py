@@ -125,6 +125,7 @@ class PerformopsRepositoryImpl(PerformopsRepository):
             performops_id=a.performops_id,
             action=a.action,
             state=a.state,
+            level=a.level,
             http_method=a.http_method,
             http_path=a.http_path,
             http_body=a.http_body,
@@ -141,6 +142,9 @@ class PerformopsRepositoryImpl(PerformopsRepository):
             influence=model.influence,
             cause=model.cause,
             severity=model.severity,
+            security_cause=model.security_cause,
+            security_trigger=model.security_trigger,
+            security_action_level=model.security_action_level,
             created_at=model.created_at,
             actions=[self._action_to_domain(a) for a in model.actions],
         )
