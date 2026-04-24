@@ -35,8 +35,8 @@ IMPORTANT: Return ONLY the JSON format below. No explanations, no additional tex
 
 {{
   "method": "PATCH",
-  "path": "/resource/apps/{{project-id}}/{{name}}",
-  "body": {{"memory": "1Gi", "cpu": "500m"}}
+  "path": "/apps/{{project-id}}/{{name}}/security",
+  "body": {{"runAsNonRoot": true, "allowPrivilegeEscalation": false}}
 }}
 
 Or if no matching API:
@@ -54,11 +54,15 @@ SECURITY_PLAN_PROMPT = """Analyze the security analysis result for {app_deployme
 ## Config Security Result
 {config_analysis}
 
-Plan security actions to mitigate the threats. 
-Assign an appropriate action level:
-- AUTO: Safe to execute immediately (e.g., read-only operations, low impact).
-- ESCALATE: Automated if evidence count >= 3 (e.g., restart, temporary block).
-- APPROVE: Requires manual approval (e.g., permanent block, network isolation).
+## Available Resource Manager APIs (실행 가능한 조치만 계획하세요)
+{user_actions}
+
+Plan security actions to mitigate the threats.
+- Available APIs 목록에 대응되는 조치만 포함하세요. API로 실행할 수 없는 조치는 제외하세요.
+- Assign an appropriate action level:
+  - AUTO: Safe to execute immediately (e.g., read-only operations, low impact).
+  - ESCALATE: Automated if evidence count >= 3 (e.g., restart, temporary block).
+  - APPROVE: Requires manual approval (e.g., permanent block, network isolation).
 
 중요: 아래 JSON 형식만 반환하세요. 반드시 한국어로 작성하세요.
 
@@ -72,10 +76,41 @@ Assign an appropriate action level:
   ]
 }}"""
 
-SECURITY_REFINEMENT_PROMPT = SECURITY_PLAN_PROMPT + """
+SECURITY_REFINEMENT_PROMPT = """Analyze the security analysis result for {app_deployment_name} (project_id: {project_id}).
+
+## Security Analysis Result
+{result}
+
+## Runtime Security Result
+{runtime_analysis}
+
+## Config Security Result
+{config_analysis}
+
+## Available Resource Manager APIs (실행 가능한 조치만 계획하세요)
+{user_actions}
+
+Plan security actions to mitigate the threats.
+- Available APIs 목록에 대응되는 조치만 포함하세요. API로 실행할 수 없는 조치는 제외하세요.
+- Assign an appropriate action level:
+  - AUTO: Safe to execute immediately (e.g., read-only operations, low impact).
+  - ESCALATE: Automated if evidence count >= 3 (e.g., restart, temporary block).
+  - APPROVE: Requires manual approval (e.g., permanent block, network isolation).
 
 ## 이전 플랜의 문제점 (반드시 반영)
-{feedback}"""
+{feedback}
+
+중요: 아래 JSON 형식만 반환하세요. 반드시 한국어로 작성하세요.
+
+{{
+  "actions": [
+    {{
+      "action": "조치 내용",
+      "reason": "조치 이유",
+      "level": "auto/escalate/approve"
+    }}
+  ]
+}}"""
 
 class SecurityPlannerImpl(SecurityPlanner):
     def __init__(
@@ -107,6 +142,7 @@ class SecurityPlannerImpl(SecurityPlanner):
             security_analysis_result.result,
             security_analysis_result.runtime.analysis,
             security_analysis_result.config.analysis,
+            user_actions_json,
         ]
 
         if feedback:
