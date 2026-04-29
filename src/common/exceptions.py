@@ -4,3 +4,7 @@ class AlreadyExistsError(Exception):
 
 class NotFoundError(Exception):
     pass
+
+
+class OutputParseError(Exception):
+    pass

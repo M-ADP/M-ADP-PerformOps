@@ -6,6 +6,7 @@ from typing import Generic, List, TypeVar
 
 logger = logging.getLogger(__name__)
 
+from src.common.exceptions import OutputParseError
 from src.core.performops.model import (
     AbstractPlan,
     ActionLevel,
@@ -65,9 +66,9 @@ class OutputParser(ABC, Generic[T]):
             return repaired
 
         logger.error(
-            f"[OutputParser] JSON parse failed. response={response!r}"
+            "[OutputParser] JSON parse failed. response=%r", response
         )
-        raise
+        raise OutputParseError(response)
 
     @staticmethod
     def _repair_json(text: str) -> dict | list | None:
