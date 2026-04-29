@@ -324,7 +324,7 @@ class SecurityPlanOutputParser(OutputParser[SecurityPlan]):
             SecurityAction(
                 action=a["action"],
                 reason=a["reason"],
-                level=ActionLevel(a["level"]),
+                level=ActionLevel(a["level"].lower()),
                 http_method=a.get("http_method") or None,
                 http_path=a.get("http_path") or None,
                 http_body=a.get("http_body") or None,
