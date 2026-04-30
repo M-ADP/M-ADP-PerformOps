@@ -277,7 +277,7 @@ class RuntimeSecurityAgentOutputParser(OutputParser[RuntimeSecurityAgentResult])
                 event_type=e["event_type"],
                 pod_name=e["pod_name"],
                 namespace=e["namespace"],
-                count=int(e["count"]),
+                count=int(e["count"] or 0),
             )
             for e in parsed.get("events", [])
         ]
