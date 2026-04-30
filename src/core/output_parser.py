@@ -44,7 +44,7 @@ class OutputParser(ABC, Generic[T]):
         raise NotImplementedError
 
     def _extract_json(self, response: str):
-        cleaned = re.sub(r"```(?:json)?\s*", "", response.strip(), flags=re.IGNORECASE)
+        cleaned = re.sub(r"^```(?:json)?\s*|\s*```$", "", response.strip(), flags=re.IGNORECASE)
         cleaned = cleaned.strip()
 
         cleaned = re.sub(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]", "", cleaned)
