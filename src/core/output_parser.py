@@ -191,48 +191,33 @@ class PlanOutputParser(OutputParser[PerformOpsPlan]):
     def parse_with_tools(
         self,
         abstract_plans: List[AbstractPlan],
-        tool_responses: List[str],
+        tool_results: List[dict | None],
     ) -> PerformOpsPlan:
-        """1단계 추상 플랜 + 2단계 tool select 응답을 결합"""
+        """1단계 추상 플랜 + 2단계 tool call 결과를 결합."""
         actions = []
-        for plan, tool_resp in zip(abstract_plans, tool_responses):
-            tool = self._parse_tool_response(tool_resp)
-            if tool is None:
+        for plan, tool_result in zip(abstract_plans, tool_results):
+            if tool_result is None:
                 logger.info(
-                    f"[PlanOutputParser] Apidog에 대응 API 없음 — action 제외: {plan.action!r}"
+                    "[PlanOutputParser] tool call 없음 — action 제외: %r", plan.action
                 )
                 continue
             actions.append(
                 PlanAction(
                     action=plan.action,
                     reason=plan.reason,
-                    http_method=tool["method"],
-                    http_path=tool["path"],
+                    http_method=tool_result["method"],
+                    http_path=tool_result["path"],
                     http_body=json.dumps(
-                        tool.get("body") or {}, ensure_ascii=False
+                        tool_result.get("body") or {}, ensure_ascii=False
                     ),
                     user_action=UserAction(
-                        method=tool["method"],
-                        path=tool["path"],
+                        method=tool_result["method"],
+                        path=tool_result["path"],
                         summary=plan.action,
                     ),
                 )
             )
         return PerformOpsPlan(actions=actions)
-
-    def _parse_tool_response(self, response: str) -> dict | None:
-        cleaned = re.sub(r"^```(?:json)?\s*", "", response.strip(), flags=re.IGNORECASE)
-        cleaned = re.sub(r"\s*```$", "", cleaned.strip())
-        if cleaned.lower() == "null":
-            return None
-        try:
-            parsed = json.loads(cleaned)
-            return parsed if parsed else None
-        except json.JSONDecodeError:
-            logger.warning(
-                f"[PlanOutputParser] tool select 파싱 실패, 건너뜀. response={response!r}"
-            )
-            return None
 
 
 class SummaryOutputParser(OutputParser[PerformOpsSummary]):

@@ -1,5 +1,6 @@
 import asyncio
-import json
+import logging
+import re
 from typing import List, Optional
 
 from src.core.llm import LLM
@@ -12,33 +13,13 @@ from src.core.performops.model import (
 from src.core.performops.planner import PerformOpsPlanner
 from src.core.user_action_store import UserActionStore
 from src.deps.get_llm import get_llm
+from src.infra.llm.nova import NovaLLM, build_select_api_schema
 
-# ── Common: Tool-select stage ──────────────────────────────────────────────────
-TOOL_SELECT_PROMPT = """You are a Kubernetes cluster administrator.
-Select the appropriate Resource Manager API to execute the following action.
+_logger = logging.getLogger(__name__)
 
-## Action
-- Content: {action}
-- Reason: {reason}
 
-## Available Resource Manager APIs
-{user_actions}
-
-Select ONE most appropriate API from the list above and create the request body in JSON format.
-Keep path variables like {{project-id}}, {{name}} as is.
-If no appropriate API exists, return null.
-
-IMPORTANT: Return ONLY the JSON format below. No explanations, no additional text.
-
-{{
-  "method": "PATCH",
-  "path": "/resource/apps/{{project-id}}/{{name}}",
-  "body": {{"memory": "1Gi", "cpu": "500m"}}
-}}
-
-Or if no matching API:
-
-null"""
+def _normalize_path(path: str) -> str:
+    return re.sub(r"\{[^}]+\}", "*", path)
 
 # ── Reactive: Immediate symptom mitigation ────────────────────────────────────────────
 REACTIVE_PLAN_PROMPT = """Below is the performance issue analysis result.
@@ -186,13 +167,13 @@ class BasePerformOpsPlanner(PerformOpsPlanner):
         self,
         abstract_llm: Optional[LLM] = None,
         abstract_refinement_llm: Optional[LLM] = None,
-        tool_select_llm: Optional[LLM] = None,
+        tool_select_nova: Optional[NovaLLM] = None,
     ):
         self._abstract_llm = abstract_llm or get_llm(template=self.PLAN_PROMPT)
         self._abstract_refinement_llm = abstract_refinement_llm or get_llm(
             template=self.REFINEMENT_PROMPT
         )
-        self._tool_select_llm = tool_select_llm or get_llm(template=TOOL_SELECT_PROMPT)
+        self._tool_select_nova = tool_select_nova or NovaLLM()
         self._abstract_parser = AbstractPlanOutputParser()
         self._plan_parser = PlanOutputParser()
 
@@ -202,19 +183,42 @@ class BasePerformOpsPlanner(PerformOpsPlanner):
         feedback: Optional[str] = None,
     ) -> PerformOpsPlan:
         await self._ensure_user_actions()
-        user_actions_json = self._build_user_actions_json()
+        tool_schema = build_select_api_schema(UserActionStore.get())
         abstract_plans = await self._generate_abstract_plans(analysis_result, feedback)
 
-        tool_responses = await asyncio.gather(
+        tool_results = await asyncio.gather(
             *[
-                self._tool_select_llm.chat(
-                    variables=[p.action, p.reason, user_actions_json]
+                self._tool_select_nova.call_with_tool(
+                    f"Action: {p.action}\nReason: {p.reason}", tool_schema
                 )
                 for p in abstract_plans
             ]
         )
 
-        return self._plan_parser.parse_with_tools(abstract_plans, tool_responses)
+        plan = self._plan_parser.parse_with_tools(abstract_plans, list(tool_results))
+        plan.actions = self._filter_valid_actions(plan.actions)
+        return plan
+
+    def _filter_valid_actions(self, actions):
+        valid_patterns = {
+            (_normalize_path(a.path), a.method.upper())
+            for a in UserActionStore.get()
+        }
+        result = []
+        for action in actions:
+            if action.user_action is None:
+                result.append(action)
+                continue
+            normalized = _normalize_path(action.user_action.path)
+            if (normalized, action.user_action.method.upper()) in valid_patterns:
+                result.append(action)
+            else:
+                _logger.warning(
+                    "[Planner] 존재하지 않는 엔드포인트 제거: %s %s",
+                    action.user_action.method,
+                    action.user_action.path,
+                )
+        return result
 
     async def _generate_abstract_plans(
         self,
@@ -244,25 +248,12 @@ class BasePerformOpsPlanner(PerformOpsPlanner):
         if UserActionStore.get():
             return
         from src.infra.client.apidog_client import ApidogClient
-        import logging
-        _logger = logging.getLogger(__name__)
         _logger.warning("[Planner] UserActionStore empty — reloading from Apidog")
         actions = await ApidogClient().fetch_user_actions()
         if not actions:
             raise RuntimeError("[Planner] Apidog reload 실패 — UserAction 없음")
         UserActionStore.set(actions)
         _logger.info(f"[Planner] UserActionStore reloaded: {len(actions)} actions")
-
-    @staticmethod
-    def _build_user_actions_json() -> str:
-        return json.dumps(
-            [
-                {"method": a.method, "path": a.path, "summary": a.summary}
-                for a in UserActionStore.get()
-            ],
-            ensure_ascii=False,
-            indent=2,
-        )
 
 
 class ReactivePlanner(BasePerformOpsPlanner):

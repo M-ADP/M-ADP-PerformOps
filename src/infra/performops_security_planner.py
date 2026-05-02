@@ -14,34 +14,9 @@ from src.core.performops.model import (
 from src.core.performops.planner import SecurityPlanner
 from src.core.user_action_store import UserActionStore
 from src.deps.get_llm import get_llm
+from src.infra.llm.nova import NovaLLM, build_select_api_schema
 
 logger = logging.getLogger(__name__)
-
-SECURITY_TOOL_SELECT_PROMPT = """You are a Security Administrator.
-Select the appropriate Resource Manager API to execute the following security action.
-
-## Action
-- Content: {action}
-- Reason: {reason}
-
-## Available Resource Manager APIs
-{user_actions}
-
-Select ONE most appropriate API from the list above and create the request body in JSON format.
-Keep path variables like {{project-id}}, {{name}} as is.
-If no appropriate API exists, return null.
-
-IMPORTANT: Return ONLY the JSON format below. No explanations, no additional text.
-
-{{
-  "method": "PATCH",
-  "path": "/apps/{{project-id}}/{{name}}/security",
-  "body": {{"runAsNonRoot": true, "allowPrivilegeEscalation": false}}
-}}
-
-Or if no matching API:
-
-null"""
 
 SECURITY_PLAN_PROMPT = """Analyze the security analysis result for {app_deployment_name} (project_id: {project_id}).
 
@@ -117,13 +92,13 @@ class SecurityPlannerImpl(SecurityPlanner):
         self,
         abstract_llm: Optional[LLM] = None,
         abstract_refinement_llm: Optional[LLM] = None,
-        tool_select_llm: Optional[LLM] = None,
+        tool_select_nova: Optional[NovaLLM] = None,
     ):
         self._abstract_llm = abstract_llm or get_llm(template=SECURITY_PLAN_PROMPT)
         self._abstract_refinement_llm = abstract_refinement_llm or get_llm(
             template=SECURITY_REFINEMENT_PROMPT
         )
-        self._tool_select_llm = tool_select_llm or get_llm(template=SECURITY_TOOL_SELECT_PROMPT)
+        self._tool_select_nova = tool_select_nova or NovaLLM()
         self._parser = SecurityPlanOutputParser()
 
     async def plan(
@@ -154,21 +129,21 @@ class SecurityPlannerImpl(SecurityPlanner):
             
         initial_plan = self._parser.parse(response)
 
-        tool_responses = await asyncio.gather(
+        tool_schema = build_select_api_schema(UserActionStore.get())
+        tool_results = await asyncio.gather(
             *[
-                self._tool_select_llm.chat(
-                    variables=[action.action, action.reason, user_actions_json]
+                self._tool_select_nova.call_with_tool(
+                    f"Action: {action.action}\nReason: {action.reason}", tool_schema
                 )
                 for action in initial_plan.actions
             ]
         )
 
-        for action, tool_resp in zip(initial_plan.actions, tool_responses):
-            tool = self._parse_tool_response(tool_resp)
-            if tool:
-                action.http_method = tool["method"]
-                action.http_path = tool["path"]
-                action.http_body = json.dumps(tool.get("body") or {}, ensure_ascii=False)
+        for action, tool_result in zip(initial_plan.actions, tool_results):
+            if tool_result:
+                action.http_method = tool_result["method"]
+                action.http_path = tool_result["path"]
+                action.http_body = json.dumps(tool_result.get("body") or {}, ensure_ascii=False)
 
         return initial_plan
 
@@ -190,16 +165,6 @@ class SecurityPlannerImpl(SecurityPlanner):
             indent=2,
         )
 
-    def _parse_tool_response(self, response: str) -> dict | None:
-        import re
-        cleaned = re.sub(r"^```(?:json)?\s*", "", response.strip(), flags=re.IGNORECASE)
-        cleaned = re.sub(r"\s*```$", "", cleaned.strip())
-        if cleaned.lower() == "null":
-            return None
-        try:
-            return json.loads(cleaned)
-        except json.JSONDecodeError:
-            return None
 
 class ImmediatePlanner(SecurityPlannerImpl):
     """즉시 위협 완화 중심"""
