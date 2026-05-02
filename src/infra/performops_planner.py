@@ -178,7 +178,10 @@ class BasePerformOpsPlanner(PerformOpsPlanner):
         feedback: Optional[str] = None,
     ) -> PerformOpsPlan:
         await self._ensure_user_actions()
-        user_actions = UserActionStore.get()
+        user_actions = [
+            a for a in UserActionStore.get()
+            if a.method.upper() not in ("GET", "HEAD", "OPTIONS")
+        ]
         tool_schema = build_select_api_schema(user_actions)
         api_list = self._build_api_list(user_actions)
         abstract_plans = await self._generate_abstract_plans(analysis_result, feedback)

@@ -193,6 +193,7 @@ class SecurityPlannerImpl(SecurityPlanner):
             [
                 {"method": a.method, "path": a.path, "summary": a.summary}
                 for a in UserActionStore.get()
+                if a.method.upper() not in ("GET", "HEAD", "OPTIONS")
             ],
             ensure_ascii=False,
             indent=2,
