@@ -54,6 +54,12 @@ class OutputParser(ABC, Generic[T]):
         except json.JSONDecodeError:
             pass
 
+        try:
+            obj, _ = json.JSONDecoder().raw_decode(cleaned)
+            return obj
+        except json.JSONDecodeError:
+            pass
+
         match = re.search(r"\{[\s\S]*\}", cleaned)
         if match:
             try:
