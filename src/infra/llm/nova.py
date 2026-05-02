@@ -15,30 +15,30 @@ BEDROCK_MODEL_ID = "global.amazon.nova-2-lite-v1:0"
 
 
 def build_select_api_schema(user_actions: List["UserAction"]) -> dict:
-    """UserActionStore의 API 목록을 path/method enum이 있는 tool schema로 변환."""
+    """API 목록을 정수 인덱스 선택 tool schema로 변환.
+    path enum은 Nova가 무시하므로 인덱스 방식을 사용한다."""
     return {
         "name": "select_api",
         "description": (
-            "Select the most appropriate Resource Manager API for the given action. "
-            "You MUST call this tool."
+            "Select the most appropriate Resource Manager API by its index number "
+            "and provide the request body. You MUST call this tool."
         ),
         "parameters": {
             "type": "object",
             "properties": {
-                "method": {
-                    "type": "string",
-                    "enum": sorted({a.method for a in user_actions}),
-                },
-                "path": {
-                    "type": "string",
-                    "enum": [a.path for a in user_actions],
+                "index": {
+                    "type": "integer",
+                    "description": (
+                        f"0-based index of the selected API (0 to {max(0, len(user_actions) - 1)}). "
+                        "Must be a valid index from the numbered list."
+                    ),
                 },
                 "body": {
                     "type": "object",
-                    "description": "Request body as JSON",
+                    "description": "Request body as JSON with appropriate field values for the action.",
                 },
             },
-            "required": ["method", "path"],
+            "required": ["index"],
         },
     }
 

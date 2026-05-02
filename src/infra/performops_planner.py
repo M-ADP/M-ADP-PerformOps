@@ -1,6 +1,5 @@
 import asyncio
 import logging
-import re
 from typing import List, Optional
 
 from src.core.llm import LLM
@@ -16,10 +15,6 @@ from src.deps.get_llm import get_llm
 from src.infra.llm.nova import NovaLLM, build_select_api_schema
 
 _logger = logging.getLogger(__name__)
-
-
-def _normalize_path(path: str) -> str:
-    return re.sub(r"\{[^}]+\}", "*", path)
 
 # ── Reactive: Immediate symptom mitigation ────────────────────────────────────────────
 REACTIVE_PLAN_PROMPT = """Below is the performance issue analysis result.
@@ -183,42 +178,60 @@ class BasePerformOpsPlanner(PerformOpsPlanner):
         feedback: Optional[str] = None,
     ) -> PerformOpsPlan:
         await self._ensure_user_actions()
-        tool_schema = build_select_api_schema(UserActionStore.get())
+        user_actions = UserActionStore.get()
+        tool_schema = build_select_api_schema(user_actions)
+        api_list = self._build_api_list(user_actions)
         abstract_plans = await self._generate_abstract_plans(analysis_result, feedback)
 
         tool_results = await asyncio.gather(
             *[
                 self._tool_select_nova.call_with_tool(
-                    f"Action: {p.action}\nReason: {p.reason}", tool_schema
+                    self._build_tool_prompt(p.action, p.reason, api_list), tool_schema
                 )
                 for p in abstract_plans
             ]
         )
 
-        plan = self._plan_parser.parse_with_tools(abstract_plans, list(tool_results))
-        plan.actions = self._filter_valid_actions(plan.actions)
-        return plan
+        resolved = [
+            self._resolve_tool_result(r, user_actions) for r in tool_results
+        ]
+        return self._plan_parser.parse_with_tools(abstract_plans, resolved)
 
-    def _filter_valid_actions(self, actions):
-        valid_patterns = {
-            (_normalize_path(a.path), a.method.upper())
-            for a in UserActionStore.get()
+    @staticmethod
+    def _build_api_list(user_actions) -> str:
+        return "\n".join(
+            f"{i}. {a.method} {a.path} — {a.summary}"
+            for i, a in enumerate(user_actions)
+        )
+
+    @staticmethod
+    def _build_tool_prompt(action: str, reason: str, api_list: str) -> str:
+        return (
+            "You are a Kubernetes administrator.\n"
+            "Select the best Resource Manager API for the action below "
+            "by calling select_api with its index number.\n\n"
+            f"Action: {action}\n"
+            f"Reason: {reason}\n\n"
+            "Available APIs:\n"
+            f"{api_list}\n\n"
+            "Call select_api with the index (integer) of the best API "
+            "and fill in the body with appropriate values."
+        )
+
+    @staticmethod
+    def _resolve_tool_result(result: dict | None, user_actions) -> dict | None:
+        if result is None:
+            return None
+        idx = result.get("index")
+        if idx is None or not isinstance(idx, int) or not (0 <= idx < len(user_actions)):
+            _logger.warning("[Planner] 유효하지 않은 index: %s (총 %d개)", idx, len(user_actions))
+            return None
+        selected = user_actions[idx]
+        return {
+            "method": selected.method,
+            "path": selected.path,
+            "body": result.get("body") or {},
         }
-        result = []
-        for action in actions:
-            if action.user_action is None:
-                result.append(action)
-                continue
-            normalized = _normalize_path(action.user_action.path)
-            if (normalized, action.user_action.method.upper()) in valid_patterns:
-                result.append(action)
-            else:
-                _logger.warning(
-                    "[Planner] 존재하지 않는 엔드포인트 제거: %s %s",
-                    action.user_action.method,
-                    action.user_action.path,
-                )
-        return result
 
     async def _generate_abstract_plans(
         self,

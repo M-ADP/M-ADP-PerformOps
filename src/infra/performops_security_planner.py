@@ -129,23 +129,56 @@ class SecurityPlannerImpl(SecurityPlanner):
             
         initial_plan = self._parser.parse(response)
 
-        tool_schema = build_select_api_schema(UserActionStore.get())
+        user_actions = UserActionStore.get()
+        tool_schema = build_select_api_schema(user_actions)
+        api_list = "\n".join(
+            f"{i}. {a.method} {a.path} — {a.summary}"
+            for i, a in enumerate(user_actions)
+        )
+
         tool_results = await asyncio.gather(
             *[
                 self._tool_select_nova.call_with_tool(
-                    f"Action: {action.action}\nReason: {action.reason}", tool_schema
+                    (
+                        "You are a Security administrator.\n"
+                        "Select the best Resource Manager API for the security action below "
+                        "by calling select_api with its index number.\n\n"
+                        f"Action: {action.action}\n"
+                        f"Reason: {action.reason}\n\n"
+                        "Available APIs:\n"
+                        f"{api_list}\n\n"
+                        "Call select_api with the index (integer) of the best API "
+                        "and fill in the body with appropriate values."
+                    ),
+                    tool_schema,
                 )
                 for action in initial_plan.actions
             ]
         )
 
         for action, tool_result in zip(initial_plan.actions, tool_results):
-            if tool_result:
-                action.http_method = tool_result["method"]
-                action.http_path = tool_result["path"]
-                action.http_body = json.dumps(tool_result.get("body") or {}, ensure_ascii=False)
+            resolved = self._resolve_tool_result(tool_result, user_actions)
+            if resolved:
+                action.http_method = resolved["method"]
+                action.http_path = resolved["path"]
+                action.http_body = json.dumps(resolved.get("body") or {}, ensure_ascii=False)
 
         return initial_plan
+
+    @staticmethod
+    def _resolve_tool_result(result: dict | None, user_actions) -> dict | None:
+        if result is None:
+            return None
+        idx = result.get("index")
+        if idx is None or not isinstance(idx, int) or not (0 <= idx < len(user_actions)):
+            logger.warning("[SecurityPlanner] 유효하지 않은 index: %s (총 %d개)", idx, len(user_actions))
+            return None
+        selected = user_actions[idx]
+        return {
+            "method": selected.method,
+            "path": selected.path,
+            "body": result.get("body") or {},
+        }
 
     async def _ensure_user_actions(self) -> None:
         if UserActionStore.get():
