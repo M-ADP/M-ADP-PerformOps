@@ -291,7 +291,7 @@ class RuntimeSecurityAgentOutputParser(OutputParser[RuntimeSecurityAgentResult])
             events=events,
             evidence_count=int(parsed.get("evidence_count", 0)),
             threat_detected=bool(parsed.get("threat_detected", False)),
-            analysis=str(parsed["analysis"]),
+            analysis=str(parsed.get("analysis", "")),
         )
 
 
@@ -308,7 +308,7 @@ class ConfigSecurityAgentOutputParser(OutputParser[ConfigSecurityAgentResult]):
         ]
         return ConfigSecurityAgentResult(
             violations=violations,
-            analysis=str(parsed["analysis"]),
+            analysis=str(parsed.get("analysis", "")),
         )
 
 
